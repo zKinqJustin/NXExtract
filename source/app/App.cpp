@@ -1,5 +1,6 @@
 #include "app/App.hpp"
 #include "ui/components/Footer.hpp"
+#include "ui/components/GameCard.hpp"
 #include "ui/screens/GameLibraryScreen.hpp"
 #include "ui/theme/Theme.hpp"
 
@@ -43,7 +44,10 @@ int App::run(int argc, char* argv[]) {
         }
 
         LOG_MSG_INFO("Entering Borealis mainLoop.");
-        while (brls::Application::mainLoop()) {}
+        while (brls::Application::mainLoop()) {
+            ui::GameCard::flushDeferredTextures(brls::Application::getNVGContext());
+        }
+        ui::GameCard::flushDeferredTextures(brls::Application::getNVGContext());
         LOG_MSG_INFO("Exited Borealis mainLoop cleanly.");
     } catch (...) {
         std::exception_ptr p = std::current_exception();

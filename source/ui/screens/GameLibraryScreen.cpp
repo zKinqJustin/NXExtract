@@ -17,6 +17,15 @@ GameGridView::~GameGridView() {
 }
 
 void GameGridView::clearCards() {
+    brls::View* currentFocus = brls::Application::getCurrentFocus();
+    if (currentFocus) {
+        for (GameCard* card : m_cards) {
+            if (card == currentFocus) {
+                brls::Application::giveFocus(nullptr);
+                break;
+            }
+        }
+    }
     for (GameCard* card : m_cards) {
         delete card;
     }
@@ -247,6 +256,7 @@ void GameLibraryScreen::runScanThread() {
 
     if (ok) {
         setScanStage("Installierte Base Games, Updates und DLCs werden eingelesen...");
+        (void)titles::TitleScanner::isGameCardStateUpdated();
         ok = titles::TitleScanner::scanInstalledUserGames(scanned, &err);
     }
 

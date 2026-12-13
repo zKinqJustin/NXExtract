@@ -21,6 +21,10 @@ class GameCard : public brls::View {
               brls::Style* style, brls::FrameContext* ctx) override;
 
     brls::View* getDefaultFocus() override { return this; }
+    void onFocusGained() override;
+    void onFocusLost() override;
+
+    static void flushDeferredTextures(NVGcontext* vg);
 
     void getHighlightMetrics(brls::Style* style, float* cornerRadius) override {
         (void)style;
@@ -43,7 +47,6 @@ class GameCard : public brls::View {
     int m_coverImage = -1;
     bool m_coverAttempted = false;
     bool m_allowCoverDecode = true;
-    NVGcontext* m_vgOwner = nullptr;
 };
 
 }

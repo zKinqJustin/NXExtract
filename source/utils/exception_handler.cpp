@@ -23,6 +23,7 @@
 
 #include <core/nxdt_utils.h>
 #include <borealis.hpp>
+#include <atomic>
 
 #define FP_MASK                     0xFFFFFFFFFF000000UL
 #define STACK_TRACE_SIZE            0x20
@@ -86,14 +87,19 @@ namespace nxdt::utils {
     }
 #endif
 
+    static std::atomic<bool> g_exceptionAbortInProgress{false};
+
     static void NX_NORETURN AbortProgramExecution(std::string str)
     {
-        if (g_borealisInitialized)
+        if (!g_exceptionAbortInProgress.exchange(true))
         {
-            brls::Application::crash(str);
-            while(brls::Application::mainLoop());
-        } else {
-            utilsPrintConsoleError(str.c_str());
+            if (g_borealisInitialized)
+            {
+                brls::Application::crash(str);
+                while(brls::Application::mainLoop());
+            } else {
+                utilsPrintConsoleError(str.c_str());
+            }
         }
 
         utilsCloseResources();

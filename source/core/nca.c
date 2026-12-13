@@ -26,6 +26,7 @@
 #include <core/rsa.h>
 #include <core/gamecard.h>
 #include <core/title.h>
+#include <malloc.h>
 
 #define NCA_CRYPTO_BUFFER_SIZE  0x800000
 
@@ -159,7 +160,7 @@ bool ncaAllocateCryptoBuffer(void)
 
     SCOPED_LOCK(&g_ncaCryptoBufferMutex)
     {
-        if (!g_ncaCryptoBuffer) g_ncaCryptoBuffer = malloc(NCA_CRYPTO_BUFFER_SIZE);
+        if (!g_ncaCryptoBuffer) g_ncaCryptoBuffer = memalign(0x1000, NCA_CRYPTO_BUFFER_SIZE);
         ret = (g_ncaCryptoBuffer != NULL);
     }
 

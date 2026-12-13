@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <malloc.h>
 
 namespace nxextract::dump {
 
@@ -13,7 +14,7 @@ constexpr size_t kAppletRingSize         = 0x800000;
 constexpr size_t kAppletMaxChunk         = 0x200000;
 constexpr size_t kFallbackRingSize       = 0x400000;
 constexpr size_t kFallbackMaxChunk       = 0x100000;
-constexpr size_t kSpanAlignment          = 64;
+constexpr size_t kSpanAlignment          = 0x1000;
 constexpr size_t kMaxPendingQueueOps     = 2048;
 }
 
@@ -45,7 +46,7 @@ bool AsyncSdWriter::start(std::string* outError) {
 
     const bool applet = utilsIsAppletMode();
     auto tryAlloc = [&](size_t ringSize, size_t maxChunk) -> bool {
-        void* p = std::malloc(ringSize);
+        void* p = memalign(0x1000, ringSize);
         if (!p) return false;
         m_ring = static_cast<uint8_t*>(p);
         m_ringCapacity = ringSize;

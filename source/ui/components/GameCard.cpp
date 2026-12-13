@@ -2,8 +2,13 @@
 #include "ui/theme/Theme.hpp"
 
 #include <cctype>
+#include <vector>
 
 namespace nxextract::ui {
+
+namespace {
+std::vector<int> g_deferredTextureDeletes;
+}
 
 GameCard::GameCard(const titles::GameEntry* game, std::function<void()> onSelect)
     : m_game(game), m_onSelect(std::move(onSelect)) {
@@ -20,16 +25,40 @@ GameCard::GameCard(const titles::GameEntry* game, std::function<void()> onSelect
 }
 
 GameCard::~GameCard() {
-    if (m_coverImage >= 0 && m_vgOwner) {
-        nvgDeleteImage(m_vgOwner, m_coverImage);
+    if (m_coverImage >= 0) {
+        g_deferredTextureDeletes.push_back(m_coverImage);
         m_coverImage = -1;
     }
+}
+
+void GameCard::onFocusGained() {
+    this->focused = true;
+    this->focusEvent.fire(this);
+    if (this->hasParent()) {
+        this->getParent()->onChildFocusGained(this);
+    }
+}
+
+void GameCard::onFocusLost() {
+    this->focused = false;
+    if (this->hasParent()) {
+        this->getParent()->onChildFocusLost(this);
+    }
+}
+
+void GameCard::flushDeferredTextures(NVGcontext* vg) {
+    if (!vg || g_deferredTextureDeletes.empty()) return;
+    for (int img : g_deferredTextureDeletes) {
+        if (img >= 0) {
+            nvgDeleteImage(vg, img);
+        }
+    }
+    g_deferredTextureDeletes.clear();
 }
 
 void GameCard::ensureCoverTexture(NVGcontext* vg) {
     if (m_coverAttempted || !m_allowCoverDecode || !m_game) return;
     m_coverAttempted = true;
-    m_vgOwner = vg;
 
     if (!m_game->iconJpeg.empty()) {
         m_coverImage = nvgCreateImageMem(

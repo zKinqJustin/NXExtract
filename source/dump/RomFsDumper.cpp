@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
+#include <malloc.h>
 #include <vector>
 
 namespace nxextract::dump {
@@ -28,7 +29,7 @@ class RomFsReadAheadCache {
     RomFsReadAheadCache(RomFileSystemContext* ctx, size_t capacity)
         : m_ctx(ctx), m_capacity(capacity) {
         if (m_capacity > 0) {
-            m_buf = static_cast<uint8_t*>(std::malloc(m_capacity));
+            m_buf = static_cast<uint8_t*>(memalign(0x1000, m_capacity));
             if (!m_buf) m_capacity = 0;
         }
     }
