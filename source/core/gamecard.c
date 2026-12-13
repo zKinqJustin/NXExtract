@@ -226,8 +226,8 @@ bool gamecardInitialize(void)
         /* Create user-mode gamecard status change event. */
         ueventCreate(&g_gameCardStatusChangeEvent, true);
 
-        /* Retrieve LAFW blob. */
-        if (!gamecardReadLotusAsicFirmwareBlob()) break;
+        /* NXExtract does not dump LAFW blobs; skip attaching svcDebugActiveProcess to FS at startup. */
+        (void)&gamecardReadLotusAsicFirmwareBlob;
 
         /* Create gamecard detection thread. */
         if (!(g_gameCardDetectionThreadCreated = gamecardCreateDetectionThread())) break;

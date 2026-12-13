@@ -39,6 +39,8 @@ class GameCard : public brls::View {
     bool isHighlightBackgroundEnabled() override { return false; }
 
     uint64_t appId() const { return m_game ? m_game->appId : 0; }
+    bool isCoverAttempted() const { return m_coverAttempted; }
+    void setAllowCoverDecode(bool allow) { m_allowCoverDecode = allow; }
 
   private:
     void ensureCoverTexture(NVGcontext* vg);
@@ -49,6 +51,7 @@ class GameCard : public brls::View {
 
     int m_coverImage = -1;
     bool m_coverAttempted = false;
+    bool m_allowCoverDecode = true;
     NVGcontext* m_vgOwner = nullptr;
 };
 

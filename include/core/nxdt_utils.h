@@ -53,9 +53,18 @@ typedef enum : u8 {
     UtilsCustomFirmwareType_Count      = 4  ///< Total values supported by this enum.
 } UtilsCustomFirmwareType;
 
-/// Resource initialization.
+/// Resource initialization (fast UI/core services only).
 /// Called at program startup.
 bool utilsInitializeResources(void);
+
+/// Deferred initialization of heavy dump/title subsystems (keys, NCA crypto,
+/// BIS storage, gamecard watcher, title database). Safe to run on a worker thread
+/// after Borealis UI is live. Writes a human-readable diagnostic message to
+/// out_err on failure.
+bool utilsInitializeDumpSubsystems(char *out_err, size_t out_err_size);
+
+/// Returns true once utilsInitializeDumpSubsystems() has completed successfully.
+bool utilsAreDumpSubsystemsInitialized(void);
 
 /// Resource deinitialization.
 /// Called at program exit.

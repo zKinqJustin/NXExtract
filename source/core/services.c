@@ -103,6 +103,11 @@ bool servicesInitialize(void)
             Result rc = service_info->init_func();
             if (R_FAILED(rc))
             {
+                if (!strcmp(service_info->name, "bsd:u") || !strcmp(service_info->name, "pm:dmnt"))
+                {
+                    LOG_MSG_WARNING("Optional service \"%s\" failed to initialize (0x%X); continuing.", service_info->name, rc);
+                    continue;
+                }
                 LOG_MSG_ERROR("Failed to initialize \"%s\" service! (0x%X).", service_info->name, rc);
                 ret = false;
                 break;

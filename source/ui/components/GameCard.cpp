@@ -34,7 +34,7 @@ GameCard::~GameCard() {
 }
 
 void GameCard::ensureCoverTexture(NVGcontext* vg) {
-    if (m_coverAttempted || !m_game) return;
+    if (m_coverAttempted || !m_allowCoverDecode || !m_game) return;
     m_coverAttempted = true;
     m_vgOwner = vg;
 

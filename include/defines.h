@@ -97,8 +97,8 @@
 #define DEV_KEYS_FILE_PATH              DEVOPTAB_SDMC_DEVICE HBMENU_BASE_PATH "dev.keys"                /* Development unit keys. */
 
 #define LOG_FILE_NAME                   APP_TITLE ".log"
-#define LOG_BUF_SIZE                    0x400000                                                        /* 4 MiB. */
-#define LOG_FORCE_FLUSH                 0                                                               /* Forces a log buffer flush each time the logfile is written to. */
+#define LOG_BUF_SIZE                    0x40000                                                         /* 256 KiB. */
+#define LOG_FORCE_FLUSH                 1                                                               /* Flush log buffer immediately for reliable crash/hang diagnostics. */
 
 #define BIS_FAT_PARTITION_COUNT         4
 

@@ -79,7 +79,25 @@ void GameGridView::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned h
     (void)height;
     (void)style;
 
+    // Viewport culling + throttled cover texture decoding (max 4 visible JPEGs/frame)
+    // to prevent frame-1 stalls and VRAM spikes on large libraries or Applet Mode.
+    int decodeBudget = 4;
     for (GameCard* card : m_cards) {
+        int cy = card->getY();
+        int ch = static_cast<int>(card->getHeight());
+        if (cy + ch < -40 || cy > 760) {
+            continue;
+        }
+
+        bool allowDecode = true;
+        if (!card->isCoverAttempted()) {
+            if (decodeBudget > 0) {
+                --decodeBudget;
+            } else {
+                allowDecode = false;
+            }
+        }
+        card->setAllowCoverDecode(allowDecode);
         card->frame(ctx);
     }
 }
@@ -165,11 +183,6 @@ GameLibraryScreen::GameLibraryScreen() {
         return true;
     });
 
-    this->registerAction("Einstellungen", brls::Key::PLUS, [this]() {
-        if (!m_scanning.load()) openSettings();
-        return true;
-    }, true, true);
-
     this->registerAction("Zurück", brls::Key::B, [this]() {
         if (!m_searchQuery.empty()) {
             m_searchQuery.clear();
@@ -196,9 +209,15 @@ GameLibraryScreen::~GameLibraryScreen() {
 void GameLibraryScreen::willAppear(bool resetState) {
     brls::View::willAppear(resetState);
     updateSdFreeSpaceLabel();
-    if (!m_scanning.load() && titles::TitleScanner::isGameCardStateUpdated()) {
+    if (!m_scanning.load() && utilsAreDumpSubsystemsInitialized() && titles::TitleScanner::isGameCardStateUpdated()) {
         startAsyncScan();
     }
+}
+
+void GameLibraryScreen::setScanStage(const std::string& stage) {
+    mutexLock(&m_scanMutex);
+    m_scanStageText = stage;
+    mutexUnlock(&m_scanMutex);
 }
 
 void GameLibraryScreen::startAsyncScan() {
@@ -210,7 +229,12 @@ void GameLibraryScreen::startAsyncScan() {
 
     m_scanning.store(true);
     m_scanCompletedPendingUi.store(false);
+    mutexLock(&m_scanMutex);
     m_scanError.clear();
+    m_scanStageText = utilsAreDumpSubsystemsInitialized()
+        ? "Installierte Base Games, Updates und DLCs werden ermittelt..."
+        : "Konsolen-Keys & Titel-Datenbank werden initialisiert...";
+    mutexUnlock(&m_scanMutex);
 
     m_scanThreadCreated = utilsCreateThread(&m_scanThread, &GameLibraryScreen::scanThreadEntry, this, -2);
     if (!m_scanThreadCreated) {
@@ -228,7 +252,23 @@ void GameLibraryScreen::scanThreadEntry(void* arg) {
 void GameLibraryScreen::runScanThread() {
     std::vector<titles::GameEntry> scanned;
     std::string err;
-    bool ok = titles::TitleScanner::scanInstalledUserGames(scanned, &err);
+    bool ok = true;
+
+    if (!utilsAreDumpSubsystemsInitialized()) {
+        setScanStage("Konsolen-Keys & Titel-Datenbank werden initialisiert...");
+        char initErr[512] = {0};
+        if (!utilsInitializeDumpSubsystems(initErr, sizeof(initErr))) {
+            ok = false;
+            err = (initErr[0] != '\0')
+                ? std::string(initErr)
+                : std::string("Konsolen-Keys oder Titel-Datenbank konnten nicht initialisiert werden.");
+        }
+    }
+
+    if (ok) {
+        setScanStage("Installierte Base Games, Updates und DLCs werden eingelesen...");
+        ok = titles::TitleScanner::scanInstalledUserGames(scanned, &err);
+    }
 
     mutexLock(&m_scanMutex);
     m_pendingGames = std::move(scanned);
@@ -279,10 +319,15 @@ void GameLibraryScreen::rebuildGrid() {
     brls::Application::blockInputs();
     m_gridView->setCards(std::move(cards));
     m_scrollView->invalidate(true);
-    if (brls::View* def = m_gridView->getDefaultFocus()) {
-        brls::Application::giveFocus(def);
-    } else {
-        brls::Application::giveFocus(this);
+
+    // Only assign focus if this screen is currently the active topmost view on the stack
+    const auto& viewStack = brls::Application::getViewStack();
+    if (!viewStack.empty() && viewStack.back() == this) {
+        if (brls::View* def = m_gridView->getDefaultFocus()) {
+            brls::Application::giveFocus(def);
+        } else {
+            brls::Application::giveFocus(this);
+        }
     }
     brls::Application::unblockInputs();
 }
@@ -365,7 +410,7 @@ void GameLibraryScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsig
     // Poll async scan completion safely on the main UI thread
     applyScanResultsIfReady();
 
-    if (!m_scanning.load() && titles::TitleScanner::isGameCardStateUpdated()) {
+    if (!m_scanning.load() && utilsAreDumpSubsystemsInitialized() && titles::TitleScanner::isGameCardStateUpdated()) {
         startAsyncScan();
     }
 
@@ -383,6 +428,14 @@ void GameLibraryScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsig
 
     // Content area: either game grid, loading state, error state, or empty library message
     if (m_scanning.load()) {
+        std::string stageText;
+        mutexLock(&m_scanMutex);
+        stageText = m_scanStageText;
+        mutexUnlock(&m_scanMutex);
+        if (stageText.empty()) {
+            stageText = "Installierte Base Games, Updates und DLCs werden ermittelt...";
+        }
+
         m_spinnerAngle += 0.11f;
         float cx = fx + fw * 0.5f;
         float cy = fy + static_cast<float>(kHeaderHeight) + (fh - kHeaderHeight - Footer::kHeight) * 0.46f;
@@ -409,19 +462,42 @@ void GameLibraryScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsig
 
         nvgFontSize(vg, 14.5f);
         nvgFillColor(vg, a(Palette::textSecondary()));
-        nvgText(vg, cx, cy + 86.0f, "Installierte Base Games, Updates und DLCs werden ermittelt", nullptr);
+        std::string stageEllip = ellipsizeText(vg, stageText, fw - 120.0f);
+        nvgText(vg, cx, cy + 86.0f, stageEllip.c_str(), nullptr);
     } else if (!m_scanError.empty()) {
         float cx = fx + fw * 0.5f;
-        float cy = fy + fh * 0.48f;
+        float cy = fy + fh * 0.42f;
         nvgFontFaceId(vg, fontRegular);
-        nvgFontSize(vg, 22.0f);
-        nvgFillColor(vg, a(Palette::error()));
         nvgTextAlign(vg, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE);
-        nvgText(vg, cx, cy - 16.0f, m_scanError.c_str(), nullptr);
+
+        // Split multi-line error into individual centered lines
+        size_t pos = 0;
+        int lineIdx = 0;
+        while (pos <= m_scanError.size() && lineIdx < 6) {
+            size_t nl = m_scanError.find('\n', pos);
+            std::string line = (nl == std::string::npos)
+                ? m_scanError.substr(pos)
+                : m_scanError.substr(pos, nl - pos);
+
+            if (lineIdx == 0) {
+                nvgFontSize(vg, 20.0f);
+                nvgFillColor(vg, a(Palette::error()));
+            } else {
+                nvgFontSize(vg, 15.0f);
+                nvgFillColor(vg, a(Palette::textSecondary()));
+            }
+            std::string fitted = ellipsizeText(vg, line, fw - 120.0f);
+            nvgText(vg, cx, cy + static_cast<float>(lineIdx) * 28.0f, fitted.c_str(), nullptr);
+            ++lineIdx;
+
+            if (nl == std::string::npos) break;
+            pos = nl + 1;
+        }
 
         nvgFontSize(vg, 16.0f);
-        nvgFillColor(vg, a(Palette::textSecondary()));
-        nvgText(vg, cx, cy + 20.0f, "Drücke L, um die Spielebibliothek erneut zu laden.", nullptr);
+        nvgFillColor(vg, a(Palette::accentGlow()));
+        nvgText(vg, cx, cy + static_cast<float>(lineIdx) * 28.0f + 18.0f,
+                "Drücke L zum erneuten Laden oder + zum Beenden.", nullptr);
     } else if (m_filteredIndices.empty()) {
         float cx = fx + fw * 0.5f;
         float cy = fy + fh * 0.48f;

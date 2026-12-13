@@ -76,6 +76,8 @@ class GameLibraryScreen : public brls::View {
     void updateFooterHints();
     void updateSdFreeSpaceLabel();
 
+    void setScanStage(const std::string& stage);
+
     brls::ScrollView* m_scrollView = nullptr;
     GameGridView* m_gridView = nullptr;
     Footer* m_footer = nullptr;
@@ -92,6 +94,7 @@ class GameLibraryScreen : public brls::View {
     std::atomic<bool> m_scanCompletedPendingUi{false};
     Mutex m_scanMutex = 0;
     std::vector<titles::GameEntry> m_pendingGames;
+    std::string m_scanStageText;
     std::string m_scanError;
 
     std::string m_sdFreeSpaceText;

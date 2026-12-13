@@ -52,6 +52,9 @@ extern char **__system_argv;
 static bool g_resourcesInit = false;
 static Mutex g_resourcesMutex = 0;
 
+static bool g_dumpSubsystemsInit = false;
+static Mutex g_dumpInitMutex = 0;
+
 static const char *g_appLaunchPath = NULL;
 
 static FsFileSystem *g_sdCardFileSystem = NULL;
@@ -111,6 +114,7 @@ static bool utilsEnsureCorrectLaunchPath(void);
 static void utilsEnableVideoRecording(void);
 
 static void utilsPrintInitializationFailureMessage(void);
+static void utilsFormatDumpInitError(const char *stage, char *out_err, size_t out_err_size);
 
 static void utilsOverclockSystem(bool overclock);
 static void utilsOverclockSystemAppletHook(AppletHookType hook, void *param);
@@ -186,26 +190,12 @@ bool utilsInitializeResources(void)
         /* Make sure the right launch path is being used. */
         if (!utilsEnsureCorrectLaunchPath()) break;
 
-        /* Load keyset. */
-        if (!keysLoadKeyset()) break;
-
-        /* Allocate NCA crypto buffer. */
-        if (!ncaAllocateCryptoBuffer())
-        {
-            LOG_MSG_ERROR("Unable to allocate memory for NCA crypto buffer!");
-            break;
-        }
-
-        /* Initialize gamecard interface. */
-        if (!gamecardInitialize()) break;
-
-        /* Initialize title interface. */
-        if (!titleInitialize()) break;
-
-        /* Initialize BFTTF interface. */
+        /* Initialize shared fonts via pl:u (fast, zero-heap, HOS 23.x safe). */
+        LOG_MSG_INFO("Initializing Switch shared fonts...");
         if (!bfttfInitialize()) break;
 
         /* Mount application RomFS. */
+        LOG_MSG_INFO("Mounting application RomFS...");
         rc = romfsInit();
         if (R_FAILED(rc))
         {
@@ -214,24 +204,88 @@ bool utilsInitializeResources(void)
         }
 
         /* Initialize configuration interface. */
+        LOG_MSG_INFO("Initializing configuration...");
         if (!configInitialize()) break;
 
         /* Setup an applet hook to change the hardware clocks after a system mode change (docked <-> undocked). */
         appletHook(&g_systemOverclockCookie, utilsOverclockSystemAppletHook, NULL);
-
-        /* Initialize eMMC BIS storage interface. */
-        if (!bisStorageInitialize()) break;
 
         /* Enable video recording whenever possible. */
         utilsEnableVideoRecording();
 
         /* Update flags. */
         ret = g_resourcesInit = true;
+        LOG_MSG_INFO("Core UI resources initialized successfully.");
     }
 
     /* Print error message, if applicable. */
     if (!ret) utilsPrintInitializationFailureMessage();
 
+    return ret;
+}
+
+bool utilsInitializeDumpSubsystems(char *out_err, size_t out_err_size)
+{
+    bool ret = false;
+
+    if (out_err && out_err_size > 0) out_err[0] = '\0';
+
+    SCOPED_LOCK(&g_dumpInitMutex)
+    {
+        ret = g_dumpSubsystemsInit;
+        if (ret) break;
+
+        /* Load console keyset. */
+        LOG_MSG_INFO("Loading console keyset...");
+        if (!keysLoadKeyset())
+        {
+            utilsFormatDumpInitError("Konsolen-Keys konnten nicht geladen werden (sdmc:/switch/prod.keys prüfen).", out_err, out_err_size);
+            break;
+        }
+
+        /* Allocate NCA crypto buffer. */
+        LOG_MSG_INFO("Allocating NCA crypto buffer...");
+        if (!ncaAllocateCryptoBuffer())
+        {
+            LOG_MSG_ERROR("Unable to allocate memory for NCA crypto buffer!");
+            utilsFormatDumpInitError("Nicht genügend Speicher für NCA-Kryptopuffer (Title-Override-Modus empfohlen).", out_err, out_err_size);
+            break;
+        }
+
+        /* Initialize eMMC BIS storage interface (non-fatal if unavailable). */
+        LOG_MSG_INFO("Initializing eMMC BIS storage...");
+        if (!bisStorageInitialize())
+        {
+            LOG_MSG_WARNING("eMMC BIS storage initialization failed; continuing without BIS mount.");
+        }
+
+        /* Initialize gamecard interface. */
+        LOG_MSG_INFO("Initializing gamecard interface...");
+        if (!gamecardInitialize())
+        {
+            utilsFormatDumpInitError("Gamecard-Schnittstelle konnte nicht initialisiert werden.", out_err, out_err_size);
+            break;
+        }
+
+        /* Initialize title interface. */
+        LOG_MSG_INFO("Initializing title database...");
+        if (!titleInitialize())
+        {
+            utilsFormatDumpInitError("Installierte Spiele konnten nicht aus der Titel-Datenbank geladen werden.", out_err, out_err_size);
+            break;
+        }
+
+        ret = g_dumpSubsystemsInit = true;
+        LOG_MSG_INFO("Dump subsystems initialized successfully.");
+    }
+
+    return ret;
+}
+
+bool utilsAreDumpSubsystemsInitialized(void)
+{
+    bool ret = false;
+    SCOPED_LOCK(&g_dumpInitMutex) ret = g_dumpSubsystemsInit;
     return ret;
 }
 
@@ -270,6 +324,8 @@ void utilsCloseResources(void)
 
         /* Free NCA crypto buffer. */
         ncaFreeCryptoBuffer();
+
+        SCOPED_LOCK(&g_dumpInitMutex) g_dumpSubsystemsInit = false;
 
         /* Close nxlink socket. */
         utilsCloseNxLinkFileDescriptor();
@@ -1356,6 +1412,27 @@ static void utilsPrintInitializationFailureMessage(void)
 
     /* Free error message. */
     if (msg) free(msg);
+}
+
+static void utilsFormatDumpInitError(const char *stage, char *out_err, size_t out_err_size)
+{
+    if (!out_err || out_err_size == 0) return;
+
+    u32 hos_version = hosversionGet();
+    char *log_msg = logGetLastMessage();
+
+    snprintf(out_err, out_err_size,
+             "%s\n"
+             "HOS %u.%u.%u | Atmosphere %u.%u.%u (%s) | %s%s%s",
+             (stage && *stage) ? stage : "Initialisierung fehlgeschlagen.",
+             HOSVER_MAJOR(hos_version), HOSVER_MINOR(hos_version), HOSVER_MICRO(hos_version),
+             g_exosphereApiVersion.ams_ver_major, g_exosphereApiVersion.ams_ver_minor, g_exosphereApiVersion.ams_ver_micro,
+             g_exosphereIsEmummc ? "emuMMC" : "sysMMC",
+             utilsIsAppletMode() ? "Applet-Modus" : "Title Override",
+             (log_msg && *log_msg) ? "\nDetail: " : "",
+             (log_msg && *log_msg) ? log_msg : "");
+
+    if (log_msg) free(log_msg);
 }
 
 static void utilsOverclockSystem(bool overclock)

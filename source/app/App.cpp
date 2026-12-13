@@ -32,34 +32,31 @@ int App::run(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
+    LOG_MSG_INFO("Loading Borealis translations and initializing UI...");
     brls::i18n::loadTranslations();
     brls::Application::setCommonFooter(ui::Footer::kBrandingText);
 
     if (!brls::Application::init(APP_TITLE, ui::createNXExtractStyle(), ui::createNXExtractTheme())) {
+        LOG_MSG_ERROR("brls::Application::init failed!");
         return EXIT_FAILURE;
     }
     g_borealisInitialized = true;
+    LOG_MSG_INFO("Borealis UI initialized; pushing GameLibraryScreen.");
 
     try {
-        // Start directly in the Game Library (no intermediate main menu)
+        // Start directly in the Game Library (no intermediate main menu).
+        // Heavy key/title subsystem initialization runs asynchronously on the library scan thread
+        // so the UI renders immediately at 60 FPS without any startup freeze.
         brls::Application::pushView(new ui::GameLibraryScreen(), brls::ViewAnimation::FADE, true, false);
 
-        // Warn gently if launched in Applet Mode (limited RAM), offering exit or continue
+        // Non-blocking Applet-Mode notice (avoids modal Dialog focus lock before mainLoop)
         if (utilsIsAppletMode()) {
-            auto* warn = new brls::Dialog(
-                "NXExtract wurde im Applet-Modus gestartet (begrenzter Arbeitsspeicher).\n\n"
-                "Für stabile RomFS-/ExeFS-Dumps größerer Spiele wird der Title-Override-Modus "
-                "empfohlen (R-Taste gedrückt halten, während ein Spiel gestartet wird).");
-            warn->addButton("Trotzdem fortfahren", [warn](brls::View*) {
-                warn->close();
-            });
-            warn->addButton("Beenden (Empfohlen)", [warn](brls::View*) {
-                warn->close([]() { brls::Application::quit(); });
-            });
-            warn->open();
+            brls::Application::notify("Applet-Modus aktiv (begrenzter RAM) – Title Override empfohlen");
         }
 
+        LOG_MSG_INFO("Entering Borealis mainLoop.");
         while (brls::Application::mainLoop()) {}
+        LOG_MSG_INFO("Exited Borealis mainLoop cleanly.");
     } catch (...) {
         std::exception_ptr p = std::current_exception();
         const char* typeName = p ? p.__cxa_exception_type()->name() : "unbekannt";
