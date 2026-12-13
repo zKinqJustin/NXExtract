@@ -1,10 +1,3 @@
-/*
- * GameCard.hpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #pragma once
 
 #include "titles/TitleInfo.hpp"
@@ -16,8 +9,6 @@
 
 namespace nxextract::ui {
 
-/// Modern rounded game tile displaying cover art (or NXExtract default cover),
-/// title, version, and Base/Update/DLC badges with smooth controller focus highlight.
 class GameCard : public brls::View {
   public:
     static constexpr unsigned kCardWidth  = 278;
@@ -55,4 +46,4 @@ class GameCard : public brls::View {
     NVGcontext* m_vgOwner = nullptr;
 };
 
-} // namespace nxextract::ui
+}

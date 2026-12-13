@@ -1,10 +1,3 @@
-/*
- * AppSettings.hpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #pragma once
 
 #include "titles/TitleInfo.hpp"
@@ -34,4 +27,4 @@ class AppSettings {
     static void resetDefaults();
 };
 
-} // namespace nxextract::app
+}

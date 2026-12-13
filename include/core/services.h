@@ -28,31 +28,23 @@
 extern "C" {
 #endif
 
-/* Hardware clocks expressed in MHz. */
 #define CPU_CLKRT_NORMAL        1020
 #define CPU_CLKRT_OVERCLOCKED   1785
 #define MEM_CLKRT_NORMAL        1331
 #define MEM_CLKRT_OVERCLOCKED   1600
 
-/// Initializes the background services needed by the application.
 bool servicesInitialize();
 
-/// Closes services previously initialized by servicesInitialize().
 void servicesClose();
 
-/// Check if a service has been initialized by this interface using its name.
 bool servicesCheckInitializedServiceByName(const char *name);
 
-/// Checks if a service is running using its name, even if it wasn't initialized by this interface.
-/// This servers as a wrapper for the "AtmosphereHasService" SM API extension from Atmosphère and Atmosphère-based CFWs.
-/// Perfectly safe to use under development units. Not available in older Atmosphère releases.
 bool servicesCheckRunningServiceByName(const char *name);
 
-/// Changes CPU/MEM clock rates at runtime.
 void servicesChangeHardwareClockRates(u32 cpu_rate, u32 mem_rate);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* __SERVICES_H__ */
+#endif

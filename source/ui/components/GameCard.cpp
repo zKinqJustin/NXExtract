@@ -1,10 +1,3 @@
-/*
- * GameCard.cpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #include "ui/components/GameCard.hpp"
 #include "ui/theme/Theme.hpp"
 
@@ -54,14 +47,12 @@ void GameCard::drawDefaultCover(NVGcontext* vg, float cx, float cy, float size, 
     nvgFillPaint(vg, grad);
     nvgFill(vg);
 
-    // Subtle geometric inner frame
     nvgBeginPath(vg);
     nvgRoundedRect(vg, cx + 18.0f, cy + 18.0f, size - 36.0f, size - 36.0f, 8.0f);
     nvgStrokeColor(vg, nvgRGBA(255, 255, 255, 35));
     nvgStrokeWidth(vg, 1.5f);
     nvgStroke(vg);
 
-    // Monogram initials or "NX"
     std::string mono = "NX";
     if (m_game && !m_game->name.empty()) {
         char first = m_game->name[0];
@@ -95,7 +86,6 @@ void GameCard::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned heigh
     const float radius = 14.0f;
     const int fontRegular = ctx->fontStash->regular;
 
-    // Subtle elevation drop shadow
     NVGpaint shadow = nvgBoxGradient(vg, fx, fy + (this->focused ? 5.0f : 3.0f), fw, fh, radius,
                                      this->focused ? 20.0f : 12.0f,
                                      nvgRGBA(0, 0, 0, this->focused ? 125 : 70),
@@ -105,13 +95,11 @@ void GameCard::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned heigh
     nvgFillPaint(vg, shadow);
     nvgFill(vg);
 
-    // Card surface
     nvgBeginPath(vg);
     nvgRoundedRect(vg, fx, fy, fw, fh, radius);
     nvgFillColor(vg, a(this->focused ? Palette::cardElevated() : Palette::cardBg()));
     nvgFill(vg);
 
-    // Card border (glowing indigo-violet when focused)
     nvgBeginPath(vg);
     nvgRoundedRect(vg, fx + 1.0f, fy + 1.0f, fw - 2.0f, fh - 2.0f, radius - 1.0f);
     if (this->focused) {
@@ -125,7 +113,6 @@ void GameCard::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned heigh
     }
     nvgStroke(vg);
 
-    // Cover image area (centered square in upper portion)
     const float pad = 14.0f;
     const float coverSize = 158.0f;
     const float coverX = fx + (fw - coverSize) * 0.5f;
@@ -141,14 +128,12 @@ void GameCard::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned heigh
         drawDefaultCover(vg, coverX, coverY, coverSize, fontRegular);
     }
 
-    // Subtle cover border
     nvgBeginPath(vg);
     nvgRoundedRect(vg, coverX, coverY, coverSize, coverSize, 10.0f);
     nvgStrokeColor(vg, a(Palette::borderSubtle()));
     nvgStrokeWidth(vg, 1.0f);
     nvgStroke(vg);
 
-    // Game name (cleanly ellipsized)
     const float textX = fx + pad;
     const float textMaxW = fw - pad * 2.0f;
     const float titleY = coverY + coverSize + 18.0f;
@@ -160,7 +145,6 @@ void GameCard::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned heigh
     std::string titleText = ellipsizeText(vg, m_game->name, textMaxW);
     nvgText(vg, textX, titleY, titleText.c_str(), nullptr);
 
-    // Secondary line: version + storage indicator
     const float subY = titleY + 23.0f;
     std::string subText = m_game->displayVersion;
     if (m_game->base.available && m_game->base.storage == titles::StorageOrigin::GameCard) {
@@ -171,7 +155,6 @@ void GameCard::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned heigh
     std::string subEllipsized = ellipsizeText(vg, subText, textMaxW);
     nvgText(vg, textX, subY, subEllipsized.c_str(), nullptr);
 
-    // Bottom badges row: BASE / UPD / DLC xN
     const float badgeY = fy + fh - 34.0f;
     const float badgeH = 22.0f;
     float bx = textX;
@@ -196,4 +179,4 @@ void GameCard::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned heigh
     }
 }
 
-} // namespace nxextract::ui
+}

@@ -1,10 +1,3 @@
-/*
- * SdStorage.cpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #include "storage/SdStorage.hpp"
 #include "storage/PathUtils.hpp"
 
@@ -115,7 +108,6 @@ bool SdStorage::commitStagedDirectory(const std::string& stagingDir,
     if (std::rename(stagingDir.c_str(), finalDir.c_str()) != 0) {
         int errCode = errno;
         LOG_MSG_ERROR("std::rename failed: \"%s\" -> \"%s\" (errno=%d)", stagingDir.c_str(), finalDir.c_str(), errCode);
-        // Restore previous dump so existing user data is never damaged
         if (movedOld) {
             std::rename(backupDir.c_str(), finalDir.c_str());
         }
@@ -134,7 +126,6 @@ bool SdStorage::commitStagedDirectory(const std::string& stagingDir,
 void SdStorage::cleanupStagingDirectory(const std::string& stagingDir, const std::string& reason) {
     if (stagingDir.empty()) return;
 
-    // Safety guard: never delete anything that does not carry our explicit staging suffix
     static constexpr const char* kSuffix = ".nxextract_tmp";
     if (stagingDir.size() <= std::strlen(kSuffix) ||
         stagingDir.compare(stagingDir.size() - std::strlen(kSuffix), std::strlen(kSuffix), kSuffix) != 0) {
@@ -147,7 +138,6 @@ void SdStorage::cleanupStagingDirectory(const std::string& stagingDir, const std
     Result rc = fsdevDeleteDirectoryRecursively(stagingDir.c_str());
     if (R_FAILED(rc)) {
         LOG_MSG_ERROR("fsdevDeleteDirectoryRecursively failed for \"%s\" (0x%X)", stagingDir.c_str(), rc);
-        // Leave an explicit incomplete marker if removal failed
         const std::string markerPath = joinPath(stagingDir, "INCOMPLETE_DUMP.txt");
         if (FILE* fp = std::fopen(markerPath.c_str(), "wb")) {
             std::fprintf(fp, "NXExtract: Unvollstaendiger Dump (%s)\n", reason.c_str());
@@ -161,4 +151,4 @@ void SdStorage::commitFileSystem() {
     utilsCommitSdCardFileSystemChanges();
 }
 
-} // namespace nxextract::storage
+}

@@ -25,12 +25,8 @@
 #include <core/program_info.h>
 #include <core/elf_symbol.h>
 
-/* Helper macros. */
-
 #define PI_ADD_FMT_STR_T1(fmt, ...) utilsAppendFormattedStringToBuffer(&xml_buf, &xml_buf_size, fmt, ##__VA_ARGS__)
 #define PI_ADD_FMT_STR_T2(fmt, ...) utilsAppendFormattedStringToBuffer(xml_buf, xml_buf_size, fmt, ##__VA_ARGS__)
-
-/* Global variables. */
 
 static const char *g_trueString = "True", *g_falseString = "False";
 
@@ -43,8 +39,6 @@ static const char *g_facAccessibilityStrings[] = {
     "Write",
     "ReadWrite"
 };
-
-/* Function prototypes. */
 
 static bool programInfoGetSdkVersionAndBuildTypeFromSdkNso(ProgramInfoContext *program_info_ctx, char **sdk_version, char **build_type);
 static bool programInfoAddNsoApiListToAuthoringToolXml(char **xml_buf, u64 *xml_buf_size, ProgramInfoContext *program_info_ctx, const char *api_list_tag, const char *api_entry_prefix, \
@@ -73,48 +67,40 @@ bool programInfoInitializeContext(ProgramInfoContext *out, NcaContext *nca_ctx)
 
     bool success = false;
 
-    /* Free output context beforehand. */
     programInfoFreeContext(out);
 
-    /* Initialize Partition FS context. */
     if (!pfsInitializeContext(&(out->pfs_ctx), &(nca_ctx->fs_ctx[0])))
     {
         LOG_MSG_ERROR("Failed to initialize Partition FS context!");
         goto end;
     }
 
-    /* Check if we're indeed dealing with an ExeFS. */
     if (!out->pfs_ctx.is_exefs)
     {
         LOG_MSG_ERROR("Initialized Partition FS is not an ExeFS!");
         goto end;
     }
 
-    /* Get ExeFS entry count. Edge case, we should never trigger this. */
     if (!(pfs_entry_count = pfsGetEntryCount(&(out->pfs_ctx))))
     {
         LOG_MSG_ERROR("ExeFS has no file entries!");
         goto end;
     }
 
-    /* Initialize NPDM context. */
     if (!npdmInitializeContext(&(out->npdm_ctx), &(out->pfs_ctx)))
     {
         LOG_MSG_ERROR("Failed to initialize NPDM context!");
         goto end;
     }
 
-    /* Initialize NSO contexts. */
     for(i = 0; i < pfs_entry_count; i++)
     {
-        /* Skip the main.npdm entry, as well as any other entries without a NSO header. */
         const PartitionFileSystemEntry *pfs_entry = pfsGetEntryByIndex(&(out->pfs_ctx), i);
         const char *pfs_entry_name = pfsGetEntryName(&(out->pfs_ctx), pfs_entry);
 
         if (!pfs_entry || !pfs_entry_name || !strcmp(pfs_entry_name, "main.npdm") || !pfsReadEntryData(&(out->pfs_ctx), pfs_entry, &magic, sizeof(u32), 0) || \
             __builtin_bswap32(magic) != NSO_HEADER_MAGIC) continue;
 
-        /* Reallocate NSO context buffer. */
         if (!(tmp_nso_ctx = realloc(out->nso_ctx, (out->nso_count + 1) * sizeof(NsoContext))))
         {
             LOG_MSG_ERROR("Failed to reallocate NSO context buffer for NSO \"%s\"! (entry #%u).", pfs_entry_name, i);
@@ -126,28 +112,23 @@ bool programInfoInitializeContext(ProgramInfoContext *out, NcaContext *nca_ctx)
 
         memset(&(out->nso_ctx[out->nso_count]), 0, sizeof(NsoContext));
 
-        /* Initialize NSO context. */
         if (!nsoInitializeContext(&(out->nso_ctx[out->nso_count]), &(out->pfs_ctx), pfs_entry))
         {
             LOG_MSG_ERROR("Failed to initialize context for NSO \"%s\"! (entry #%u).", pfs_entry_name, i);
             goto end;
         }
 
-        /* Update NSO count. */
         out->nso_count++;
     }
 
-    /* Safety check. */
     if (!out->nso_count)
     {
         LOG_MSG_ERROR("ExeFS has no NSOs!");
         goto end;
     }
 
-    /* Update output context. */
     out->nca_ctx = nca_ctx;
 
-    /* Update content type context info in NCA context. */
     nca_ctx->content_type_ctx = out;
     nca_ctx->content_type_ctx_patch = false;
 
@@ -179,12 +160,10 @@ bool programInfoGenerateAuthoringToolXml(ProgramInfoContext *program_info_ctx)
 
     bool success = false;
 
-    /* Free AuthoringTool-like XML data if needed. */
     if (program_info_ctx->authoring_tool_xml) free(program_info_ctx->authoring_tool_xml);
     program_info_ctx->authoring_tool_xml = NULL;
     program_info_ctx->authoring_tool_xml_size = 0;
 
-    /* Retrieve the Base64 conversion length for the whole NPDM ACID section. */
     mbedtls_base64_encode(NULL, 0, &npdm_acid_b64_size, npdm_acid, npdm_acid_size);
     if (npdm_acid_b64_size <= npdm_acid_size)
     {
@@ -192,43 +171,38 @@ bool programInfoGenerateAuthoringToolXml(ProgramInfoContext *program_info_ctx)
         goto end;
     }
 
-    /* Allocate memory for the NPDM ACID Base64 string. */
     if (!(npdm_acid_b64 = calloc(npdm_acid_b64_size + 1, sizeof(char))))
     {
         LOG_MSG_ERROR("Failed to allocate 0x%lX bytes for the NPDM ACID section Base64 string!", npdm_acid_b64_size);
         goto end;
     }
 
-    /* Convert NPDM ACID section to a Base64 string. */
     if (mbedtls_base64_encode((u8*)npdm_acid_b64, npdm_acid_b64_size + 1, &npdm_acid_b64_size, npdm_acid, npdm_acid_size) != 0)
     {
         LOG_MSG_ERROR("Base64 conversion failed for the NPDM ACID section!");
         goto end;
     }
 
-    /* Get SDK version and build type strings. */
     if (!programInfoGetSdkVersionAndBuildTypeFromSdkNso(program_info_ctx, &sdk_version, &build_type)) goto end;
 
     if (!PI_ADD_FMT_STR_T1("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" \
                            "<ProgramInfo>\n")) goto end;
 
-    /* SdkVersion. */
     if (!programInfoAddStringFieldToAuthoringToolXml(&xml_buf, &xml_buf_size, "SdkVersion", sdk_version)) goto end;
 
-    if (!PI_ADD_FMT_STR_T1("  <ToolVersion />\n"                        /* Impossible to get. */ \
+    if (!PI_ADD_FMT_STR_T1("  <ToolVersion />\n"                         \
                            "  <NxAddonVersion>%s</NxAddonVersion>\n" \
-                           "  <PatchToolVersion />\n"                   /* Impossible to get. */ \
+                           "  <PatchToolVersion />\n"                    \
                            "  <BuildTarget>%u</BuildTarget>\n", \
                            sdk_version, \
                            is_64bit ? 64 : 32)) goto end;
 
-    /* BuildType. */
     if (!programInfoAddStringFieldToAuthoringToolXml(&xml_buf, &xml_buf_size, "BuildType", build_type)) goto end;
 
-    if (!PI_ADD_FMT_STR_T1("  <EnableDeadStrip />\n"                                /* Impossible to get. */ \
-                           "  <EnableDeadStripSpecified />\n"                       /* Impossible to get. */ \
+    if (!PI_ADD_FMT_STR_T1("  <EnableDeadStrip />\n"                                 \
+                           "  <EnableDeadStripSpecified />\n"                        \
                            "  <Desc>%s</Desc>\n" \
-                           "  <DescFileName />\n"                                   /* Impossible to get. */ \
+                           "  <DescFileName />\n"                                    \
                            "  <DescFlags>\n" \
                            "    <Production>%s</Production>\n" \
                            "    <UnqualifiedApproval>%s</UnqualifiedApproval>\n" \
@@ -237,33 +211,26 @@ bool programInfoGenerateAuthoringToolXml(ProgramInfoContext *program_info_ctx)
                            program_info_ctx->npdm_ctx.acid_header->flags.production ? g_trueString : g_falseString, \
                            program_info_ctx->npdm_ctx.acid_header->flags.unqualified_approval ? g_trueString : g_falseString)) goto end;
 
-    /* MiddlewareList. */
     if (!programInfoAddNsoApiListToAuthoringToolXml(&xml_buf, &xml_buf_size, program_info_ctx, "Middleware", "Module", "SDK MW")) goto end;
 
-    /* DebugApiList. */
     if (!programInfoAddNsoApiListToAuthoringToolXml(&xml_buf, &xml_buf_size, program_info_ctx, "DebugApi", "Api", "SDK Debug")) goto end;
 
-    /* PrivateApiList. */
     if (!programInfoAddNsoApiListToAuthoringToolXml(&xml_buf, &xml_buf_size, program_info_ctx, "PrivateApi", "Api", "SDK Private")) goto end;
 
-    /* GuidelineApiList. */
     if (!programInfoAddNsoApiListToAuthoringToolXml(&xml_buf, &xml_buf_size, program_info_ctx, "GuidelineApi", "Api", "SDK Guideline")) goto end;
 
-    /* UnresolvedApiList. */
     if (!programInfoAddNsoSymbolsToAuthoringToolXml(&xml_buf, &xml_buf_size, program_info_ctx)) goto end;
 
-    /* FsAccessControlData. */
     if (!programInfoAddFsAccessControlDataToAuthoringToolXml(&xml_buf, &xml_buf_size, program_info_ctx)) goto end;
 
-    if (!(success = PI_ADD_FMT_STR_T1("  <EnableGlobalDestructor />\n"          /* Impossible to get. */ \
-                                      "  <EnableGlobalDestructorSpecified />\n" /* Impossible to get. */ \
-                                      "  <IncludeNssFile />\n"                  /* Impossible to get. */ \
-                                      "  <IncludeNssFileSpecified />\n"         /* Impossible to get. */ \
-                                      "  <History />\n"                         /* Impossible to get. */ \
-                                      "  <TargetTriplet />\n"                   /* Impossible to get. */ \
+    if (!(success = PI_ADD_FMT_STR_T1("  <EnableGlobalDestructor />\n"           \
+                                      "  <EnableGlobalDestructorSpecified />\n"  \
+                                      "  <IncludeNssFile />\n"                   \
+                                      "  <IncludeNssFileSpecified />\n"          \
+                                      "  <History />\n"                          \
+                                      "  <TargetTriplet />\n"                    \
                                       "</ProgramInfo>"))) goto end;
 
-    /* Update ProgramInfo context. */
     program_info_ctx->authoring_tool_xml = xml_buf;
     program_info_ctx->authoring_tool_xml_size = strlen(xml_buf);
 
@@ -318,14 +285,11 @@ static bool programInfoGetSdkVersionAndBuildTypeFromSdkNso(ProgramInfoContext *p
     size_t sdk_entry_version_len = 0;
     bool success = true;
 
-    /* Set output pointers to NULL beforehand just in case we have no usable nnSdk information. */
     *sdk_version = *build_type = NULL;
 
-    /* Locate "sdk" NSO. */
     nso_ctx = programInfoGetNsoContextByFilename(program_info_ctx, "sdk");
     if (!nso_ctx || !nso_ctx->rodata_api_info_section || !nso_ctx->rodata_api_info_section_size) goto end;
 
-    /* Look for the "nnSdk" entry in .api_info section. */
     for(u64 i = 0; i < nso_ctx->rodata_api_info_section_size; i++)
     {
         sdk_entry = (nso_ctx->rodata_api_info_section + i);
@@ -336,10 +300,8 @@ static bool programInfoGetSdkVersionAndBuildTypeFromSdkNso(ProgramInfoContext *p
         sdk_entry = sdk_entry_vender = sdk_entry_name = NULL;
     }
 
-    /* Bail out if we couldn't find the "nnSdk" entry. */
     if (!sdk_entry) goto end;
 
-    /* Get the SDK version and build type. */
     sdk_entry_version = strchr(sdk_entry_name, '-');
     if (!sdk_entry_version) goto end;
     sdk_entry_version++;
@@ -350,7 +312,6 @@ static bool programInfoGetSdkVersionAndBuildTypeFromSdkNso(ProgramInfoContext *p
 
     sdk_entry_version_len = (sdk_entry_build_type - sdk_entry_version - 1);
 
-    /* Duplicate strings. */
     if (!(*sdk_version = strndup(sdk_entry_version, sdk_entry_version_len)) || !(*build_type = strdup(sdk_entry_build_type)))
     {
         LOG_MSG_ERROR("Failed to allocate memory for output strings!");
@@ -389,7 +350,6 @@ static bool programInfoAddNsoApiListToAuthoringToolXml(char **xml_buf, u64 *xml_
         return false;
     }
 
-    /* Check if any entries for this API list exist. */
     for(u32 i = 0; i < program_info_ctx->nso_count; i++)
     {
         NsoContext *nso_ctx = &(program_info_ctx->nso_ctx[i]);
@@ -411,7 +371,6 @@ static bool programInfoAddNsoApiListToAuthoringToolXml(char **xml_buf, u64 *xml_
         if (api_list_exists) break;
     }
 
-    /* Append an empty XML element if no entries for this API list exist. */
     if (!api_list_exists)
     {
         success = PI_ADD_FMT_STR_T2("  <%sList />\n", api_list_tag);
@@ -420,7 +379,6 @@ static bool programInfoAddNsoApiListToAuthoringToolXml(char **xml_buf, u64 *xml_
 
     if (!PI_ADD_FMT_STR_T2("  <%sList>\n", api_list_tag)) goto end;
 
-    /* Retrieve full API list. */
     for(u32 i = 0; i < program_info_ctx->nso_count; i++)
     {
         NsoContext *nso_ctx = &(program_info_ctx->nso_ctx[i]);
@@ -499,12 +457,10 @@ static bool programInfoAddNsoSymbolsToAuthoringToolXml(char **xml_buf, u64 *xml_
     char *symbol_str = NULL;
     u64 symbol_size = (!is_64bit ? sizeof(Elf32Symbol) : sizeof(Elf64Symbol));
 
-    /* Locate "main" NSO. */
     nso_ctx = programInfoGetNsoContextByFilename(program_info_ctx, "main");
     if (!nso_ctx || !nso_ctx->rodata_dynstr_section || !nso_ctx->rodata_dynstr_section_size || \
         !nso_ctx->rodata_dynsym_section || !nso_ctx->rodata_dynsym_section_size) goto end;
 
-    /* Check if any symbols matching the required filters exist. */
     for(u64 i = 0; i < nso_ctx->rodata_dynsym_section_size; i += symbol_size)
     {
         if ((nso_ctx->rodata_dynsym_section_size - i) < symbol_size) break;
@@ -516,12 +472,10 @@ static bool programInfoAddNsoSymbolsToAuthoringToolXml(char **xml_buf, u64 *xml_
         }
     }
 
-    /* Bail out if we couldn't find any valid symbols. */
     if (!symbols_exist) goto end;
 
     if (!PI_ADD_FMT_STR_T2("  <UnresolvedApiList>\n")) goto end;
 
-    /* Parse ELF dynamic symbol table to retrieve the symbol strings. */
     for(u64 i = 0; i < nso_ctx->rodata_dynsym_section_size; i += symbol_size)
     {
         if ((nso_ctx->rodata_dynsym_section_size - i) < symbol_size) break;
@@ -539,7 +493,6 @@ static bool programInfoAddNsoSymbolsToAuthoringToolXml(char **xml_buf, u64 *xml_
     success = PI_ADD_FMT_STR_T2("  </UnresolvedApiList>\n");
 
 end:
-    /* Append an empty XML element if no valid symbols exist. */
     if (!success && (!nso_ctx || !symbols_exist)) success = PI_ADD_FMT_STR_T2("  <UnresolvedApiList />\n");
 
     return success;
@@ -554,13 +507,11 @@ static bool programInfoIsElfSymbolValid(u8 *dynsym_ptr, char *dynstr_base_ptr, u
 
     if (!is_64bit)
     {
-        /* Parse 32-bit ELF symbol. */
         Elf32Symbol *elf32_symbol = (Elf32Symbol*)dynsym_ptr;
         st_type = ELF_ST_TYPE(elf32_symbol->st_info);
         is_valid = (elf32_symbol->st_name < dynstr_size && (st_type == STT_NOTYPE || st_type == STT_FUNC) && elf32_symbol->st_shndx == SHN_UNDEF);
         if (is_valid && symbol_str) *symbol_str = (dynstr_base_ptr + elf32_symbol->st_name);
     } else {
-        /* Parse 64-bit ELF symbol. */
         Elf64Symbol *elf64_symbol = (Elf64Symbol*)dynsym_ptr;
         st_type = ELF_ST_TYPE(elf64_symbol->st_info);
         is_valid = (elf64_symbol->st_name < dynstr_size && (st_type == STT_NOTYPE || st_type == STT_FUNC) && elf64_symbol->st_shndx == SHN_UNDEF);
@@ -583,11 +534,9 @@ static bool programInfoAddFsAccessControlDataToAuthoringToolXml(char **xml_buf, 
         return false;
     }
 
-    /* Check if there's save data owner data available in the FS access control data region from the ACI0 section in the NPDM. */
     sdo_data_available = (aci_fac_data->save_data_owner_info_offset >= sizeof(NpdmFsAccessControlData) && aci_fac_data->save_data_owner_info_size);
     if (!sdo_data_available) goto end;
 
-    /* Get save data owner block and check the ID count. */
     save_data_owner_block = (NpdmFsAccessControlDataSaveDataOwnerBlock*)((u8*)aci_fac_data + aci_fac_data->save_data_owner_info_offset);
     if (!save_data_owner_block->save_data_owner_id_count)
     {
@@ -595,13 +544,10 @@ static bool programInfoAddFsAccessControlDataToAuthoringToolXml(char **xml_buf, 
         goto end;
     }
 
-    /* Get save data owner IDs. */
-    /* Padding to a 0x4-byte boundary is needed. Each accessibility field takes up a single byte, so we can get away with it by aligning the ID count. */
     save_data_owner_ids = (u64*)((u8*)save_data_owner_block + sizeof(NpdmFsAccessControlDataSaveDataOwnerBlock) + ALIGN_UP(save_data_owner_block->save_data_owner_id_count, 0x4));
 
     if (!PI_ADD_FMT_STR_T2("  <FsAccessControlData>\n")) goto end;
 
-    /* Append save data owner IDs. */
     for(u32 i = 0; i < save_data_owner_block->save_data_owner_id_count; i++)
     {
         if (!PI_ADD_FMT_STR_T2("    <SaveDataOwnerIds>\n" \
@@ -615,7 +561,6 @@ static bool programInfoAddFsAccessControlDataToAuthoringToolXml(char **xml_buf, 
     success = PI_ADD_FMT_STR_T2("  </FsAccessControlData>\n");
 
 end:
-    /* Append an empty XML element if no FS access control data exists. */
     if (!success && !sdo_data_available) success = PI_ADD_FMT_STR_T2("  <FsAccessControlData />\n");
 
     return success;

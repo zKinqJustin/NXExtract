@@ -1,10 +1,3 @@
-/*
- * TitleScanner.cpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #include "titles/TitleScanner.hpp"
 #include "storage/PathUtils.hpp"
 
@@ -124,7 +117,6 @@ void probeNcaSectionsForTitleInfo(const TitleInfo* info,
                 fsCtx->section_type == NcaFsSectionType_Nca0RomFs) {
                 outHasRomFs = true;
             } else if (fsCtx->section_type == NcaFsSectionType_PartitionFs) {
-                // Verify whether this PartitionFs is actually an ExeFS (not a Logo PFS0)
                 if (!ncaCtx->rights_id_available || ncaCtx->titlekey_retrieved) {
                     PartitionFileSystemContext pfsCtx{};
                     if (pfsInitializeContext(&pfsCtx, fsCtx)) {
@@ -134,7 +126,6 @@ void probeNcaSectionsForTitleInfo(const TitleInfo* info,
                         pfsFreeContext(&pfsCtx);
                     }
                 } else if (secIdx == 0 && ci->content_type == NcmContentType_Program) {
-                    // Section 0 of Program NCA is ExeFS even if titlekey couldn't be verified yet
                     outHasExeFs = true;
                 }
             }
@@ -142,7 +133,7 @@ void probeNcaSectionsForTitleInfo(const TitleInfo* info,
     }
 }
 
-} // namespace
+}
 
 bool TitleScanner::scanInstalledUserGames(std::vector<GameEntry>& outGames, std::string* outError) {
     outGames.clear();
@@ -151,7 +142,6 @@ bool TitleScanner::scanInstalledUserGames(std::vector<GameEntry>& outGames, std:
     TitleApplicationMetadata** entries = titleGetApplicationMetadataEntries(false, &count);
     if (!entries || count == 0) {
         if (entries) std::free(entries);
-        // Zero installed user games is not a crash; return true with empty list
         return true;
     }
     ON_SCOPE_EXIT { std::free(entries); };
@@ -182,7 +172,6 @@ bool TitleScanner::scanInstalledUserGames(std::vector<GameEntry>& outGames, std:
             game.iconJpeg.assign(bytes, bytes + meta->icon_size);
         }
 
-        // Base Game
         if (TitleInfo* baseInfo = selectBestTitleInfo(appData.app_info)) {
             game.base.available = true;
             game.base.titleId = baseInfo->meta_key.id;
@@ -195,7 +184,6 @@ bool TitleScanner::scanInstalledUserGames(std::vector<GameEntry>& outGames, std:
             game.base.hasExeFs = (game.base.programNcaCount > 0);
         }
 
-        // Update / Patch
         if (TitleInfo* patchInfo = selectBestTitleInfo(appData.patch_info)) {
             game.update.available = true;
             game.update.titleId = patchInfo->meta_key.id;
@@ -208,7 +196,6 @@ bool TitleScanner::scanInstalledUserGames(std::vector<GameEntry>& outGames, std:
             game.update.hasExeFs = (game.update.programNcaCount > 0);
         }
 
-        // Build map of installed DLC DataPatches (by base DLC Title ID)
         std::unordered_map<uint64_t, TitleInfo*> dlcPatches;
         for (TitleInfo* dp = appData.aoc_patch_info; dp != nullptr; dp = dp->next) {
             uint64_t aocTid = titleGetAddOnContentIdByDataPatchId(dp->meta_key.id);
@@ -218,7 +205,6 @@ bool TitleScanner::scanInstalledUserGames(std::vector<GameEntry>& outGames, std:
             }
         }
 
-        // Deduplicate DLCs by Title ID (keep highest version)
         std::unordered_map<uint64_t, TitleInfo*> uniqueDlcs;
         for (TitleInfo* aoc = appData.aoc_info; aoc != nullptr; aoc = aoc->next) {
             auto it = uniqueDlcs.find(aoc->meta_key.id);
@@ -257,7 +243,6 @@ bool TitleScanner::scanInstalledUserGames(std::vector<GameEntry>& outGames, std:
             return a.titleId < b.titleId;
         });
 
-        // Initial version label from installed version numbers (refined with NACP on detail open)
         if (game.update.available) {
             game.displayVersion = "v" + std::to_string(game.update.versionValue);
         } else if (game.base.available) {
@@ -329,5 +314,4 @@ bool TitleScanner::isGameCardStateUpdated() {
     return titleIsGameCardInfoUpdated();
 }
 
-} // namespace nxextract::titles
-
+}

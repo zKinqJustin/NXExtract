@@ -37,8 +37,6 @@ void sha3##bits##CalculateHash(void *dst, const void *src, size_t size) { \
     sha3ContextGetHash(&ctx, dst); \
 }
 
-/* Global constants. */
-
 static const u64 g_iotaRoundConstant[SHA3_NUM_ROUNDS] = {
     0x0000000000000001, 0x0000000000008082,
     0x800000000000808A, 0x8000000080008000,
@@ -68,8 +66,6 @@ static const int g_rhoNextIndex[SHA3_NUM_ROUNDS] = {
 
 static const u64 g_finalMask = 0x8000000000000000;
 
-/* Function prototypes. */
-
 static u64 rotl_u64(u64 x, int s);
 static u64 rotr_u64(u64 x, int s);
 
@@ -89,22 +85,17 @@ void sha3ContextUpdate(Sha3Context *ctx, const void *src, size_t size)
     const u8 *src_u8 = (u8*)src;
     size_t remaining = size;
 
-    /* Process we have anything buffered. */
     if (ctx->buffered_bytes > 0)
     {
-        /* Determine how much we can copy. */
         const size_t copy_size = MIN(ctx->block_size - ctx->buffered_bytes, remaining);
 
-        /* Mix the bytes into our state. */
         u8 *dst = (((u8*)ctx->internal_state) + ctx->buffered_bytes);
         for(size_t i = 0; i < copy_size; ++i) dst[i] ^= src_u8[i];
 
-        /* Advance. */
         src_u8 += copy_size;
         remaining -= copy_size;
         ctx->buffered_bytes += copy_size;
 
-        /* Process a block, if we filled one. */
         if (ctx->buffered_bytes == ctx->block_size)
         {
             sha3ProcessBlock(ctx);
@@ -112,10 +103,8 @@ void sha3ContextUpdate(Sha3Context *ctx, const void *src, size_t size)
         }
     }
 
-    /* Process blocks, if we have any. */
     while(remaining >= ctx->block_size)
     {
-        /* Mix the bytes into our state. */
         u8 *dst = (u8*)ctx->internal_state;
         for(size_t i = 0; i < ctx->block_size; ++i) dst[i] ^= src_u8[i];
 
@@ -125,7 +114,6 @@ void sha3ContextUpdate(Sha3Context *ctx, const void *src, size_t size)
         remaining -= ctx->block_size;
     }
 
-    /* Copy any leftover data to our buffer. */
     if (remaining > 0)
     {
         u8 *dst = (u8*)ctx->internal_state;
@@ -142,18 +130,14 @@ void sha3ContextGetHash(Sha3Context *ctx, void *dst)
         return;
     }
 
-    /* If we need to, process the last block. */
     if (!ctx->finalized)
     {
         sha3ProcessLastBlock(ctx);
         ctx->finalized = true;
     }
 
-    /* Copy the output hash. */
     memcpy(dst, ctx->internal_state, ctx->hash_size);
 }
-
-/* Functions for SHA3 context creation and simple all-in-one calculation. */
 
 _SHA3_CTX_OPS(224);
 _SHA3_CTX_OPS(256);
@@ -214,10 +198,8 @@ static void sha3ProcessBlock(Sha3Context *ctx)
 {
     u64 tmp = 0, C[5] = {0};
 
-    /* Perform all rounds. */
     for(u8 round = 0; round < SHA3_NUM_ROUNDS; ++round)
     {
-        /* Handle theta. */
         for(size_t i = 0; i < 5; ++i)
         {
             C[i] = (ctx->internal_state[i] ^ ctx->internal_state[i + 5] ^ ctx->internal_state[i + 10] ^ ctx->internal_state[i + 15] ^ ctx->internal_state[i + 20]);
@@ -229,7 +211,6 @@ static void sha3ProcessBlock(Sha3Context *ctx)
             for(size_t j = 0; j < 5; ++j) ctx->internal_state[(5 * j) + i] ^= tmp;
         }
 
-        /* Handle rho/pi. */
         tmp = ctx->internal_state[1];
         for(size_t i = 0; i < SHA3_NUM_ROUNDS; ++i)
         {
@@ -239,26 +220,21 @@ static void sha3ProcessBlock(Sha3Context *ctx)
             tmp = C[0];
         }
 
-        /* Handle chi. */
         for(size_t i = 0; i < 5; ++i)
         {
             for(size_t j = 0; j < 5; ++j) C[j] = ctx->internal_state[(5 * i) + j];
             for(size_t j = 0; j < 5; ++j) ctx->internal_state[(5 * i) + j] ^= ((~C[(j + 1) % 5]) & C[(j + 2) % 5]);
         }
 
-        /* Handle iota. */
         ctx->internal_state[0] ^= g_iotaRoundConstant[round];
     }
 }
 
 static void sha3ProcessLastBlock(Sha3Context *ctx)
 {
-    /* Mix final bits (011) into our state. */
     ((u8*)ctx->internal_state)[ctx->buffered_bytes] ^= 0b110;
 
-    /* Mix in the high bit of the last word in our block. */
     ctx->internal_state[(ctx->block_size / sizeof(u64)) - 1] ^= g_finalMask;
 
-    /* Process the last block. */
     sha3ProcessBlock(ctx);
 }

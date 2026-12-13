@@ -22,7 +22,6 @@
 #include <core/nxdt_utils.h>
 #include <core/fs_ext.h>
 
-/* IFileSystemProxy. */
 Result fsOpenGameCardStorage(FsStorage *out, const FsGameCardHandle *handle, u32 partition)
 {
     const struct {
@@ -44,7 +43,6 @@ Result fsOpenGameCardDetectionEventNotifier(FsEventNotifier *out)
     );
 }
 
-/* IDeviceOperator. */
 Result fsDeviceOperatorUpdatePartitionInfo(FsDeviceOperator *d, const FsGameCardHandle *handle, u32 *out_title_version, u64 *out_title_id)
 {
     const struct {

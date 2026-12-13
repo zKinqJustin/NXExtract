@@ -1,10 +1,3 @@
-/*
- * DumpManager.cpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #include "dump/DumpManager.hpp"
 #include "dump/DumpJob.hpp"
 #include "dump/ExeFsDumper.hpp"
@@ -184,7 +177,7 @@ bool estimateItemTotalBytes(const DumpTaskItem& item, uint64_t& outBytes) {
     return true;
 }
 
-} // namespace
+}
 
 DumpManager::DumpManager() = default;
 
@@ -362,7 +355,6 @@ void DumpManager::runWorker() {
     std::vector<DumpItemResult> results;
     results.reserve(m_plan.items.size());
 
-    // Verify SD card is writable before touching anything
     std::string sdErr;
     if (!storage::SdStorage::isWritable(&sdErr)) {
         updateProgress([&](DumpProgressSnapshot& p) {
@@ -383,7 +375,6 @@ void DumpManager::runWorker() {
         return;
     }
 
-    // Phase: Analyzing total size across all planned items
     updateProgress([&](DumpProgressSnapshot& p) {
         p.phase = DumpPhase::Analyzing;
         p.statusText = dumpPhaseLabel(DumpPhase::Analyzing);
@@ -444,8 +435,6 @@ void DumpManager::runWorker() {
             if (i < p.itemStatuses.size()) p.itemStatuses[i] = finalStatus;
         });
 
-        // Note: In CompleteDump, a failure on one item (e.g., a single DLC) does NOT abort remaining items!
-        // Only an explicit user cancellation stops subsequent items.
     }
 
     bool wasCancelled = m_cancelRequested.load();
@@ -553,7 +542,7 @@ DumpItemResult DumpManager::executeSingleItem(const DumpTaskItem& item,
     bool missingTitleKeyEncountered = false;
 
     auto makeCallbacks = [&](const char* areaLabel) -> StreamProgressCallbacks {
-        static constexpr u64 kUiThrottleNs = 50000000ULL; // 50 ms (~20 Hz UI updates)
+        static constexpr u64 kUiThrottleNs = 50000000ULL;
         StreamProgressCallbacks cb;
         cb.isCancelled = [this]() { return m_cancelRequested.load(std::memory_order_relaxed); };
         cb.onFileStart = [this, areaLabel](const std::string& relPath) {
@@ -573,7 +562,6 @@ DumpItemResult DumpManager::executeSingleItem(const DumpTaskItem& item,
         return cb;
     };
 
-    // Clean any stale staging folders from prior crashes before starting
     if (storage::SdStorage::directoryExists(stagingRomFsDir)) {
         storage::SdStorage::cleanupStagingDirectory(stagingRomFsDir, "stale_cleanup");
     }
@@ -596,7 +584,6 @@ DumpItemResult DumpManager::executeSingleItem(const DumpTaskItem& item,
             continue;
         }
 
-        // Pair base NCA if needed (Update PatchRomFS or DLC DataPatch)
         bool hasBaseNca = false;
         if (baseInfo) {
             NcmContentInfo* baseCi = titleGetContentInfoByTypeAndIdOffset(baseInfo, ci->content_type, ci->id_offset);
@@ -611,7 +598,6 @@ DumpItemResult DumpManager::executeSingleItem(const DumpTaskItem& item,
 
         const std::string multiSub = multiNca ? ("Program_" + std::to_string(ci->id_offset)) : "";
 
-        // 1. ExeFS extraction
         if (item.wantExeFs && !exeFsFailed && !m_cancelRequested.load()) {
             for (u8 secIdx = 0; secIdx < NCA_FS_HEADER_COUNT; ++secIdx) {
                 NcaFsSectionContext* fsCtx = &(ncaCtx->fs_ctx[secIdx]);
@@ -654,7 +640,6 @@ DumpItemResult DumpManager::executeSingleItem(const DumpTaskItem& item,
             }
         }
 
-        // 2. RomFS extraction
         if (item.wantRomFs && !romFsFailed && !m_cancelRequested.load()) {
             for (u8 secIdx = 0; secIdx < NCA_FS_HEADER_COUNT; ++secIdx) {
                 NcaFsSectionContext* fsCtx = &(ncaCtx->fs_ctx[secIdx]);
@@ -727,7 +712,6 @@ DumpItemResult DumpManager::executeSingleItem(const DumpTaskItem& item,
         }
     }
 
-    // Handle cancellation cleanly: remove ONLY staging dirs, never harm existing dumps
     if (m_cancelRequested.load()) {
         storage::SdStorage::cleanupStagingDirectory(stagingRomFsDir, "user_cancelled");
         storage::SdStorage::cleanupStagingDirectory(stagingExeFsDir, "user_cancelled");
@@ -738,7 +722,6 @@ DumpItemResult DumpManager::executeSingleItem(const DumpTaskItem& item,
         return result;
     }
 
-    // Verify & atomically commit staged directories
     updateProgress([&](DumpProgressSnapshot& p) {
         p.phase = DumpPhase::Verifying;
         p.statusText = dumpPhaseLabel(DumpPhase::Verifying);
@@ -810,13 +793,11 @@ DumpItemResult DumpManager::executeSingleItem(const DumpTaskItem& item,
         result.romFsNote = "Nicht ausgewählt";
     }
 
-    // Determine overall item status
     if (romFsSucceeded || exeFsSucceeded) {
         result.overallStatus = (romFsFailed || exeFsFailed) ? DumpStageStatus::Failed : DumpStageStatus::Succeeded;
         if (romFsFailed) result.errorMessage = result.romFsNote;
         else if (exeFsFailed) result.errorMessage = result.exeFsNote;
 
-        // Write dump-info.json only when at least one area was actually extracted (avoid creating empty dirs!)
         storage::DumpMetadataRecord meta;
         meta.appName = APP_TITLE;
         meta.appVersion = APP_VERSION;
@@ -861,4 +842,4 @@ DumpItemResult DumpManager::executeSingleItem(const DumpTaskItem& item,
     return result;
 }
 
-} // namespace nxextract::dump
+}

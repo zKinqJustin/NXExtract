@@ -32,29 +32,20 @@
 extern "C" {
 #endif
 
-/// Loads (and derives) keydata from sysmodule program memory, a keys file and hardcoded/obfuscated information.
-/// Must be called (and succeed) before calling any of the functions below.
 bool keysLoadKeyset(void);
 
-/// Returns a pointer to the AES-128-XTS NCA header key, or NULL if keydata hasn't been loaded.
 const u8 *keysGetNcaHeaderKey(void);
 
-/// Returns a pointer to an AES-128-ECB NCA key area encryption key using the provided key area encryption key index and key generation values, or NULL if keydata hasn't been loaded.
 const u8 *keysGetNcaKeyAreaEncryptionKey(NcaKeyAreaEncryptionKeyIndex kaek_index, NcaKeyGeneration key_generation);
 
-/// Decrypts a RSA-OAEP wrapped titlekey using console-specific keydata.
-/// 'rsa_wrapped_titlekey' must have a size of at least 0x100 bytes. 'out_titlekey' must have a size of at least AES_128_KEY_SIZE.
-/// Returns false if an error occurs or if keydata hasn't been loaded.
 bool keysDecryptRsaOaepWrappedTitleKey(const void *rsa_wrapped_titlekey, void *out_titlekey);
 
-/// Returns a pointer to an AES-128-ECB ticket common key using the provided key generation value, or NULL if keydata hasn't been loaded.
 const u8 *keysGetTicketCommonKey(NcaKeyGeneration key_generation);
 
-/// Returns a pointer to the AES-128-CBC CardInfo area key for gamecard headers, or NULL if keydata hasn't been loaded.
 const u8 *keysGetGameCardInfoKey(void);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* __KEYS_H__ */
+#endif

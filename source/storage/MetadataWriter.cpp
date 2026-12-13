@@ -1,10 +1,3 @@
-/*
- * MetadataWriter.cpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #include "storage/MetadataWriter.hpp"
 #include "storage/PathUtils.hpp"
 
@@ -67,7 +60,7 @@ void writeAreaNoteArray(std::ostringstream& oss, const std::vector<AreaStatusNot
     oss << "  ]";
 }
 
-} // namespace
+}
 
 std::string serializeDumpInfoJson(const DumpMetadataRecord& record) {
     std::ostringstream oss;
@@ -133,5 +126,4 @@ std::string currentUtcIsoTimestamp() {
     return std::string(buf);
 }
 
-} // namespace nxextract::storage
-
+}

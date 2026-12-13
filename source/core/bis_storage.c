@@ -43,10 +43,8 @@ const char *bisStorageGet##property##ByBisPartitionId(u8 bis_partition_id) { \
     return ret; \
 }
 
-/* Type definitions. */
-
 typedef struct {
-    u8 bis_partition_id;                ///< FsBisPartitionId.
+    u8 bis_partition_id;
     const char *gpt_name;
     const char *sysinit_name;
     const char *devoptab_mount_name;
@@ -54,8 +52,6 @@ typedef struct {
     FsStorage bis_storage;
     FATFS fatfs;
 } BisStorageFatFsContext;
-
-/* Global variables. */
 
 static Mutex g_bisStorageMutex = 0;
 static BisStorageFatFsContext *g_bisStorageContexts[BIS_FAT_PARTITION_COUNT] = {NULL};
@@ -82,8 +78,6 @@ static const char *g_bisStorageDevoptabMountNames[BIS_FAT_PARTITION_COUNT] = {
     [BIS_STORAGE_INDEX(FsBisPartitionId_System)]          = "bissystem"
 };
 
-/* Function prototypes. */
-
 NX_INLINE bool bisStorageMountAllPartitions(void);
 NX_INLINE void bisStorageUnmountAllPartitions(void);
 
@@ -101,7 +95,6 @@ bool bisStorageInitialize(void)
         ret = g_bisStorageInterfaceInit;
         if (ret) break;
 
-        /* Mount all eMMC BIS FAT partitions. */
         ret = g_bisStorageInterfaceInit = bisStorageMountAllPartitions();
     }
 
@@ -112,7 +105,6 @@ void bisStorageExit(void)
 {
     SCOPED_LOCK(&g_bisStorageMutex)
     {
-        /* Unmount all eMMC BIS FAT partitions. */
         bisStorageUnmountAllPartitions();
 
         g_bisStorageInterfaceInit = false;
@@ -183,14 +175,12 @@ static bool bisStorageMountPartition(u8 bis_partition_id)
     FRESULT fr = FR_OK;
     bool success = false, empty_partition = false;
 
-    /* Check if we have already mounted this eMMC partition. */
     if (BIS_STORAGE_FATFS_CTX(bis_partition_id))
     {
         success = true;
         goto end;
     }
 
-    /* Allocate memory for our BIS FatFs context. */
     bis_fatfs_ctx = calloc(1, sizeof(BisStorageFatFsContext));
     if (!bis_fatfs_ctx)
     {
@@ -198,14 +188,12 @@ static bool bisStorageMountPartition(u8 bis_partition_id)
         goto end;
     }
 
-    /* Update context. */
     bis_fatfs_ctx->bis_partition_id = bis_partition_id;
     bis_fatfs_ctx->gpt_name = BIS_STORAGE_GPT_NAME(bis_partition_id);
     bis_fatfs_ctx->sysinit_name = BIS_STORAGE_SYSINIT_NAME(bis_partition_id);
     bis_fatfs_ctx->devoptab_mount_name = BIS_STORAGE_MOUNT_NAME(bis_partition_id);
     snprintf(bis_fatfs_ctx->fatfs_mount_name, sizeof(bis_fatfs_ctx->fatfs_mount_name), "%u:", BIS_STORAGE_INDEX(bis_partition_id));
 
-    /* Open BIS storage. */
     rc = fsOpenBisStorage(&(bis_fatfs_ctx->bis_storage), bis_fatfs_ctx->bis_partition_id);
     if (R_FAILED(rc))
     {
@@ -213,31 +201,24 @@ static bool bisStorageMountPartition(u8 bis_partition_id)
         goto end;
     }
 
-    /* Update context array. */
-    /* FatFs diskio demands we do this here. */
     BIS_STORAGE_FATFS_CTX(bis_partition_id) = bis_fatfs_ctx;
 
-    /* Mount BIS partition using FatFs. */
     fr = f_mount(&(bis_fatfs_ctx->fatfs), bis_fatfs_ctx->fatfs_mount_name, 1);
     if (fr != FR_OK)
     {
         LOG_MSG_ERROR("Failed to mount %s partition via FatFs! (%u).", bis_fatfs_ctx->gpt_name, fr);
 
-        /* Add an exception for partitions that don't hold a valid FAT volume. */
-        /* TODO: find out why some of these partitions are empty in some consoles. */
         if (fr == FR_NO_FILESYSTEM) empty_partition = true;
 
         goto end;
     }
 
-    /* Mount devoptab device. */
     if (!devoptabMountFatFsDevice(&(bis_fatfs_ctx->fatfs), bis_fatfs_ctx->devoptab_mount_name))
     {
         LOG_MSG_ERROR("Failed to mount devoptab device for %s partition!", bis_fatfs_ctx->gpt_name);
         goto end;
     }
 
-    /* Update flag. */
     success = true;
 
 end:
@@ -259,14 +240,11 @@ static void bisStorageUnmountPartition(u8 bis_partition_id)
         return;
     }
 
-    /* Check if we have already mounted this eMMC partition. */
     BisStorageFatFsContext *bis_fatfs_ctx = BIS_STORAGE_FATFS_CTX(bis_partition_id);
     if (!bis_fatfs_ctx) return;
 
-    /* Free BIS FatFs context. This will take care of unmounting the partition. */
     bisStorageFreeFatFsContext(&bis_fatfs_ctx);
 
-    /* Update context array. */
     BIS_STORAGE_FATFS_CTX(bis_partition_id) = NULL;
 }
 

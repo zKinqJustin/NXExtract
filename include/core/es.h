@@ -41,4 +41,4 @@ Result esListPersonalizedTicket(s32 *out_entries_written, FsRightsId *out_ids, s
 }
 #endif
 
-#endif /* __ES_H__ */
+#endif

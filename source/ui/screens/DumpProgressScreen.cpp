@@ -1,10 +1,3 @@
-/*
- * DumpProgressScreen.cpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #include "ui/screens/DumpProgressScreen.hpp"
 #include "app/AppSettings.hpp"
 #include "ui/screens/DumpResultScreen.hpp"
@@ -32,7 +25,6 @@ DumpProgressScreen::DumpProgressScreen(dump::DumpPlan plan, dump::ConflictPolicy
         return true;
     });
 
-    // Start real dump worker thread
     m_manager->start(m_plan, policy);
 }
 
@@ -83,9 +75,6 @@ void DumpProgressScreen::transitionToResults() {
     m_transitioned = true;
     m_manager->join();
     dump::DumpSummary summary = m_manager->getSummary();
-    // Push DumpResultScreen cleanly instead of swapView() to preserve Borealis
-    // focusStack and blockInputsTokens balance; DumpResultScreen::returnToLibrary()
-    // cleans up intermediate hidden screens in one smooth fade back to GameLibraryScreen.
     brls::Application::pushView(new DumpResultScreen(std::move(summary)), brls::ViewAnimation::FADE);
 }
 
@@ -113,13 +102,11 @@ void DumpProgressScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsi
     const float fh = static_cast<float>(height);
     const int fontRegular = ctx->fontStash->regular;
 
-    // Background
     nvgBeginPath(vg);
     nvgRect(vg, fx, fy, fw, fh);
     nvgFillColor(vg, a(Palette::background()));
     nvgFill(vg);
 
-    // Header
     nvgBeginPath(vg);
     nvgRect(vg, fx, fy, fw, static_cast<float>(kHeaderHeight));
     nvgFillColor(vg, a(Palette::headerBg()));
@@ -137,10 +124,8 @@ void DumpProgressScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsi
     std::string headerTitle = std::string("Dump läuft · ") + dump::dumpModeLabel(m_plan.mode);
     nvgText(vg, fx + 36.0f, midY, headerTitle.c_str(), nullptr);
 
-    // Progress panel
     m_progressPanel->frame(ctx);
 
-    // Per-item checklist card below progress panel
     const float listX = fx + 36.0f;
     const float listY = fy + static_cast<float>(kHeaderHeight) + 310.0f;
     const float listW = fw - 72.0f;
@@ -161,7 +146,6 @@ void DumpProgressScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsi
         nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
         nvgText(vg, listX + 22.0f, listY + 24.0f, "VERARBEITUNGSÜBERSICHT", nullptr);
 
-        // Display visible rows centered around current item
         const float rowH = 34.0f;
         size_t maxVisible = static_cast<size_t>(std::max(1.0f, (listH - 46.0f) / rowH));
         size_t totalRows = m_plan.items.size() + m_plan.preSkipped.size();
@@ -201,7 +185,6 @@ void DumpProgressScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsi
             ry += rowH;
         }
 
-        // Also show pre-skipped missing contents transparently (e.g., Update not installed)
         for (size_t i = 0; i < m_plan.preSkipped.size() && drawn < maxVisible; ++i, ++drawn) {
             nvgBeginPath(vg);
             nvgCircle(vg, listX + 28.0f, ry, 4.5f);
@@ -223,11 +206,8 @@ void DumpProgressScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsi
         (void)totalRows;
     }
 
-    // Persistent Footer
     m_footer->frame(ctx);
 
-    // Transition to result screen only once the worker finished AND this screen
-    // is the topmost view on the stack (never while a modal Dialog is still closing!)
     const auto& viewStack = brls::Application::getViewStack();
     bool isTopView = (!viewStack.empty() && viewStack.back() == this);
     if (!m_transitioned && !m_cancelDialogOpen && isTopView && m_manager && m_manager->isFinished()) {
@@ -235,4 +215,4 @@ void DumpProgressScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsi
     }
 }
 
-} // namespace nxextract::ui
+}

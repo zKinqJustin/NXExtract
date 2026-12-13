@@ -75,4 +75,4 @@ void name##Exit(void) \
 
 #define NX_GENERATE_SERVICE_GUARD(name) NX_GENERATE_SERVICE_GUARD_PARAMS(name, (void), ())
 
-#endif /* __SERVICE_GUARD_H__ */
+#endif

@@ -27,18 +27,13 @@
 #include <core/gamecard.h>
 #include <core/title.h>
 
-#define NCA_CRYPTO_BUFFER_SIZE  0x800000    /* 8 MiB. */
-
-/* Global variables. */
+#define NCA_CRYPTO_BUFFER_SIZE  0x800000
 
 static u8 *g_ncaCryptoBuffer = NULL;
 static Mutex g_ncaCryptoBufferMutex = 0;
 
-/// Used to verify the NCA header main signature.
 static const u8 g_ncaHeaderMainSignaturePublicExponent[3] = { 0x01, 0x00, 0x01 };
 
-/// RSA-2048-PSS moduli used to verify the main signature from NCA headers with retail crypto. Found in the .rodata segment from the FS sysmodule.
-/// TODO: update on signature keygen changes.
 static const u8 g_ncaHeaderMainSignatureModuliProd[NcaSignatureKeyGeneration_Max][RSA2048_PUBKEY_SIZE] = {
     {
         0xBF, 0xBE, 0x40, 0x6C, 0xF4, 0xA7, 0x80, 0xE9, 0xF0, 0x7D, 0x0C, 0x99, 0x61, 0x1D, 0x77, 0x2F,
@@ -78,8 +73,6 @@ static const u8 g_ncaHeaderMainSignatureModuliProd[NcaSignatureKeyGeneration_Max
     }
 };
 
-/// RSA-2048-PSS moduli used to verify the main signature from NCA headers with development crypto. Found in the .rodata segment from the FS sysmodule.
-/// TODO: update on signature keygen changes.
 static const u8 g_ncaHeaderMainSignatureModuliDev[NcaSignatureKeyGeneration_Max][RSA2048_PUBKEY_SIZE] = {
     {
         0xD8, 0xF1, 0x18, 0xEF, 0x32, 0x72, 0x4C, 0xA7, 0x47, 0x4C, 0xB9, 0xEA, 0xB3, 0x04, 0xA8, 0xA4,
@@ -119,7 +112,6 @@ static const u8 g_ncaHeaderMainSignatureModuliDev[NcaSignatureKeyGeneration_Max]
     }
 };
 
-/// Used to verify if the key area from a NCA0 is encrypted.
 static const u8 g_nca0KeyAreaHash[SHA256_HASH_SIZE] = {
     0x9A, 0xBB, 0xD2, 0x11, 0x86, 0x00, 0x21, 0x9D, 0x7A, 0xDC, 0x5B, 0x43, 0x95, 0xF8, 0x4E, 0xFD,
     0xFF, 0x6B, 0x25, 0xEF, 0x9F, 0x96, 0x85, 0x28, 0x18, 0x9E, 0x76, 0xB0, 0x92, 0xF0, 0x6A, 0xCB
@@ -133,8 +125,6 @@ static const char *g_ncaContentTypeNames[NcaContentType_Count] = {
     [NcaContentType_Data]       = "Data",
     [NcaContentType_PublicData] = "PublicData"
 };
-
-/* Function prototypes. */
 
 static bool ncaInitializeContextCommon(NcaContext *out, u8 storage_id, HashFileSystemPartitionType hfs_partition_type, NcmContentStorage *ncm_storage, Ticket *tik);
 
@@ -198,10 +188,8 @@ bool ncaInitializeContext(NcaContext *out, u8 storage_id, HashFileSystemPartitio
         return false;
     }
 
-    /* Clear output NCA context. */
     memset(out, 0, sizeof(NcaContext));
 
-    /* Fill NCA context. */
     out->title_id = meta_key->id;
     out->title_version.value = meta_key->version;
     out->title_type = meta_key->type;
@@ -253,10 +241,8 @@ bool ncaInitializeContextByHashFileSystemEntry(NcaContext *out, HashFileSystemCo
     const char *hfs_entry_name = NULL;
     size_t hfs_entry_name_len = 0;
 
-    /* Clear output NCA context. */
     memset(out, 0, sizeof(NcaContext));
 
-    /* Get Hash FS entry name. */
     hfs_entry_name = hfsGetEntryName(hfs_ctx, hfs_entry);
     hfs_entry_name_len = (hfs_entry_name ? strlen(hfs_entry_name) : 0);
 
@@ -267,15 +253,12 @@ bool ncaInitializeContextByHashFileSystemEntry(NcaContext *out, HashFileSystemCo
         return false;
     }
 
-    /* Fill NCA context. */
     utilsParseHexString(out->content_id.c, sizeof(out->content_id.c), hfs_entry_name, NCA_CONTENT_ID_STR_LENGTH);
     snprintf(out->content_id_str, sizeof(out->content_id_str), "%.*s", NCA_CONTENT_ID_STR_LENGTH, hfs_entry_name);
-    //LOG_DATA_DEBUG(&(out->content_id), sizeof(NcmContentId), "Parsed ID (%s):", out->content_id_str);
 
     out->content_size = hfs_entry->size;
     utilsGenerateFormattedSizeString((double)out->content_size, out->content_size_str, sizeof(out->content_size_str));
 
-    /* Set Meta as the content type if we know it. */
     if (hfs_entry_name_len == NCA_HFS_META_NAME_LENGTH) out->content_type = NcmContentType_Meta;
 
     LOG_MSG_INFO("Initializing NCA context for \"%s\" in Gamecard %s partition (size 0x%lX).", hfs_entry_name, hfs_ctx->name, out->content_size);
@@ -297,14 +280,10 @@ bool ncaReadContentFile(NcaContext *ctx, void *out, u64 read_size, u64 offset)
 
     if (ctx->storage_id != NcmStorageId_GameCard)
     {
-        /* Retrieve NCA data normally. */
-        /* This strips NAX0 crypto from SD card NCAs (not used on eMMC NCAs). */
         rc = ncmContentStorageReadContentIdFile(ctx->ncm_storage, out, read_size, &(ctx->content_id), offset);
         ret = R_SUCCEEDED(rc);
         if (!ret) LOG_MSG_ERROR("Failed to read 0x%lX bytes block at offset 0x%lX from NCA \"%s\"! (ncm) (0x%X).", read_size, offset, ctx->content_id_str, rc);
     } else {
-        /* Retrieve NCA data using raw gamecard reads. */
-        /* Fixes NCA read issues with gamecards under HOS < 4.0.0 when using ncmContentStorageReadContentIdFile(). */
         ret = gamecardReadStorage(out, read_size, ctx->gamecard_offset + offset);
         if (!ret) LOG_MSG_ERROR("Failed to read 0x%lX bytes block at offset 0x%lX from NCA \"%s\"! (gamecard).", read_size, offset, ctx->content_id_str);
     }
@@ -432,25 +411,18 @@ bool ncaRemoveTitleKeyCrypto(NcaContext *ctx)
         return false;
     }
 
-    /* Don't proceed if we're not dealing with a NCA with a populated rights ID field, or if we couldn't retrieve the titlekey for it. */
     if (!ctx->rights_id_available || !ctx->titlekey_retrieved) return true;
 
-    /* Copy decrypted titlekey to the decrypted NCA key area. This will be reencrypted at a later stage. */
-    /* AES-128-XTS is not used in FS sections from NCAs with titlekey crypto. */
-    /* Patch RomFS sections also use the AES-128-CTR key from the decrypted NCA key area, for some reason. */
     memcpy(ctx->decrypted_key_area.aes_ctr, ctx->titlekey, AES_128_KEY_SIZE);
 
-    /* Encrypt NCA key area. */
     if (!ncaKeyAreaCrypt(ctx, true))
     {
         LOG_MSG_ERROR("Error encrypting %s NCA \"%s\" key area!", titleGetNcmContentTypeName(ctx->content_type), ctx->content_id_str);
         return false;
     }
 
-    /* Wipe Rights ID. */
     memset(&(ctx->header.rights_id), 0, sizeof(FsRightsId));
 
-    /* Update context flags. */
     ctx->rights_id_available = false;
 
     LOG_MSG_INFO("Removed titlekey crypto from %s NCA \"%s\".", titleGetNcmContentTypeName(ctx->content_type), ctx->content_id_str);
@@ -466,7 +438,6 @@ bool ncaEncryptHeader(NcaContext *ctx)
         return false;
     }
 
-    /* Safety check: don't encrypt the header if we don't need to. */
     if (!ncaIsHeaderDirty(ctx)) return true;
 
     size_t crypt_res = 0;
@@ -479,11 +450,9 @@ bool ncaEncryptHeader(NcaContext *ctx)
         return false;
     }
 
-    /* Prepare AES-128-XTS contexts. */
     aes128XtsContextCreate(&hdr_aes_ctx, header_key, header_key + AES_128_KEY_SIZE, true);
     if (ctx->format_version == NcaVersion_Nca0) aes128XtsContextCreate(&nca0_fs_header_ctx, ctx->decrypted_key_area.aes_xts_1, ctx->decrypted_key_area.aes_xts_2, true);
 
-    /* Encrypt NCA header. */
     crypt_res = aes128XtsNintendoCrypt(&hdr_aes_ctx, &(ctx->encrypted_header), &(ctx->header), sizeof(NcaHeader), 0, NCA_AES_XTS_SECTOR_SIZE, true);
     if (crypt_res != sizeof(NcaHeader))
     {
@@ -491,20 +460,13 @@ bool ncaEncryptHeader(NcaContext *ctx)
         return false;
     }
 
-    /* Encrypt NCA FS section headers. */
-    /* Both NCA2 and NCA3 place the NCA FS section headers right after the NCA header. However, NCA0 places them at the start sector from each NCA FS section. */
     for(u8 i = 0; i < NCA_FS_HEADER_COUNT; i++)
     {
         NcaFsInfo *fs_info = &(ctx->header.fs_info[i]);
         NcaFsSectionContext *fs_ctx = &(ctx->fs_ctx[i]);
 
-        /* Don't proceed if this NCA FS section isn't populated. */
         if (!ncaIsFsInfoEntryValid(fs_info)) continue;
 
-        /* The AES-XTS sector number for each NCA FS header varies depending on the NCA format version. */
-        /* NCA3 uses sector number 0 for the NCA header, then increases it with each new sector (e.g. making the first NCA FS section header use sector number 2, and so on). */
-        /* NCA2 uses sector number 0 for each NCA FS section header. */
-        /* NCA0 uses sector number 0 for the NCA header, then uses sector number 0 for the rest of the data and increases it with each new sector. */
         Aes128XtsContext *aes_xts_ctx = (ctx->format_version != NcaVersion_Nca0 ? &hdr_aes_ctx : &nca0_fs_header_ctx);
         u64 sector = (ctx->format_version == NcaVersion_Nca3 ? (2U + i) : (ctx->format_version == NcaVersion_Nca2 ? 0 : (fs_info->start_sector - 2)));
 
@@ -521,21 +483,16 @@ bool ncaEncryptHeader(NcaContext *ctx)
 
 void ncaWriteEncryptedHeaderDataToMemoryBuffer(NcaContext *ctx, void *buf, u64 buf_size, u64 buf_offset)
 {
-    /* Return right away if we're dealing with invalid parameters. */
-    /* In order to avoid taking up too much execution time when this function is called (ideally inside a loop), we won't use ncaIsHeaderDirty() here. Let the user take care of it instead. */
     if (!ctx || ctx->header_written || ctx->content_size < NCA_FULL_HEADER_LENGTH || !buf || !buf_size || (buf_offset + buf_size) > ctx->content_size) return;
 
     ctx->header_written = true;
 
-    /* Attempt to write the NCA header. */
-    /* Return right away if the NCA header was only partially written. */
     if (buf_offset < sizeof(NcaHeader) && !ncaWritePatchToMemoryBuffer(ctx, &(ctx->encrypted_header), sizeof(NcaHeader), 0, buf, buf_size, buf_offset))
     {
         ctx->header_written = false;
         return;
     }
 
-    /* Attempt to write NCA FS section headers. */
     for(u8 i = 0; i < NCA_FS_HEADER_COUNT; i++)
     {
         NcaFsSectionContext *fs_ctx = &(ctx->fs_ctx[i]);
@@ -551,11 +508,9 @@ void ncaUpdateContentIdAndHash(NcaContext *ctx, const u8 *hash)
 {
     if (!ctx) return;
 
-    /* Update content ID. */
     memcpy(ctx->content_id.c, hash, sizeof(ctx->content_id.c));
     utilsGenerateHexString(ctx->content_id_str, sizeof(ctx->content_id_str), ctx->content_id.c, sizeof(ctx->content_id.c), false);
 
-    /* Update content hash. */
     memcpy(ctx->hash, hash, sizeof(ctx->hash));
     utilsGenerateHexString(ctx->hash_str, sizeof(ctx->hash_str), ctx->hash, sizeof(ctx->hash), false);
 }
@@ -605,19 +560,16 @@ static bool ncaInitializeContextCommon(NcaContext *out, u8 storage_id, HashFileS
 
     u8 valid_fs_section_cnt = 0;
 
-    /* Fill NCA context. */
     out->storage_id = storage_id;
     out->ncm_storage = (out->storage_id != NcmStorageId_GameCard ? ncm_storage : NULL);
 
-    utilsGenerateHexString(out->hash_str, sizeof(out->hash_str), out->hash, sizeof(out->hash), false);  /* Placeholder, needs to be manually calculated. */
+    utilsGenerateHexString(out->hash_str, sizeof(out->hash_str), out->hash, sizeof(out->hash), false);
 
     if (storage_id == NcmStorageId_GameCard)
     {
-        /* Generate gamecard NCA filename. */
         char nca_filename[0x30] = {0};
         sprintf(nca_filename, "%s.%s", out->content_id_str, out->content_type == NcmContentType_Meta ? "cnmt.nca" : "nca");
 
-        /* Retrieve gamecard NCA offset. */
         if (!gamecardGetHashFileSystemEntryInfoByName(hfs_partition_type, nca_filename, &(out->gamecard_offset), NULL))
         {
             LOG_MSG_ERROR("Error retrieving offset for \"%s\" entry in %s hash FS partition!", nca_filename, hfsGetPartitionNameString(hfs_partition_type));
@@ -625,7 +577,6 @@ static bool ncaInitializeContextCommon(NcaContext *out, u8 storage_id, HashFileS
         }
     }
 
-    /* Read decrypted NCA header and NCA FS section headers. */
     if (!ncaReadDecryptedHeader(out))
     {
         LOG_MSG_ERROR("Failed to read decrypted NCA \"%s\" header!", out->content_id_str);
@@ -637,23 +588,17 @@ static bool ncaInitializeContextCommon(NcaContext *out, u8 storage_id, HashFileS
         Ticket tmp_tik = {0};
         Ticket *usable_tik = (tik ? tik : &tmp_tik);
 
-        /* Retrieve ticket. */
-        /* This will return true if it has already been retrieved. */
         if (tikRetrieveTicketByRightsId(usable_tik, &(out->header.rights_id), out->key_generation, out->storage_id == NcmStorageId_GameCard))
         {
-            /* Copy decrypted titlekey. */
             memcpy(out->titlekey, usable_tik->dec_titlekey, sizeof(usable_tik->dec_titlekey));
             out->titlekey_retrieved = true;
         } else {
-            /* We must proceed even if we have no ticket. The user may just want to copy a raw NCA. */
             LOG_MSG_ERROR("Error retrieving ticket for NCA \"%s\"!", out->content_id_str);
         }
     }
 
-    /* Parse NCA FS sections. */
     for(u8 i = 0; i < NCA_FS_HEADER_COUNT; i++)
     {
-        /* Increase valid NCA FS section count if the FS section is valid. */
         if (ncaInitializeFsSectionContext(out, i)) valid_fs_section_cnt++;
     }
 
@@ -688,17 +633,14 @@ static bool ncaReadDecryptedHeader(NcaContext *ctx)
         return false;
     }
 
-    /* Read NCA header. */
     if (!ncaReadContentFile(ctx, &(ctx->encrypted_header), sizeof(NcaHeader), 0))
     {
         LOG_MSG_ERROR("Failed to read NCA \"%s\" header!", ctx->content_id_str);
         return false;
     }
 
-    /* Prepare NCA header AES-128-XTS context. */
     aes128XtsContextCreate(&hdr_aes_ctx, header_key, header_key + AES_128_KEY_SIZE, false);
 
-    /* Decrypt NCA header. */
     crypt_res = aes128XtsNintendoCrypt(&hdr_aes_ctx, &(ctx->header), &(ctx->encrypted_header), sizeof(NcaHeader), 0, NCA_AES_XTS_SECTOR_SIZE, false);
     magic = __builtin_bswap32(ctx->header.magic);
 
@@ -708,34 +650,27 @@ static bool ncaReadDecryptedHeader(NcaContext *ctx)
         return false;
     }
 
-    /* Fill additional NCA context info. */
     ctx->format_version = (magic == NCA_NCA3_MAGIC ? NcaVersion_Nca3 : (magic == NCA_NCA2_MAGIC ? NcaVersion_Nca2 : NcaVersion_Nca0));
     ctx->key_generation = ncaGetKeyGenerationValue(ctx);
     ctx->rights_id_available = ncaCheckRightsIdAvailability(ctx);
     sha256CalculateHash(ctx->header_hash, &(ctx->header), sizeof(NcaHeader));
     ctx->valid_main_signature = ncaVerifyMainSignature(ctx);
 
-    /* Decrypt NCA key area (if needed). */
     if (!ctx->rights_id_available && !ncaKeyAreaCrypt(ctx, false))
     {
         LOG_MSG_ERROR("Error decrypting NCA \"%s\" key area!", ctx->content_id_str);
         return false;
     }
 
-    /* Prepare NCA0 FS header AES-128-XTS context (if needed). */
     if (ctx->format_version == NcaVersion_Nca0) aes128XtsContextCreate(&nca0_fs_header_ctx, ctx->decrypted_key_area.aes_xts_1, ctx->decrypted_key_area.aes_xts_2, false);
 
-    /* Read decrypted NCA FS section headers. */
-    /* Both NCA2 and NCA3 place the NCA FS section headers right after the NCA header. However, NCA0 places them at the start sector from each NCA FS section. */
     for(u8 i = 0; i < NCA_FS_HEADER_COUNT; i++)
     {
         NcaFsInfo *fs_info = &(ctx->header.fs_info[i]);
         NcaFsSectionContext *fs_ctx = &(ctx->fs_ctx[i]);
 
-        /* Don't proceed if this NCA FS section isn't populated. */
         if (!ncaIsFsInfoEntryValid(fs_info)) continue;
 
-        /* Read NCA FS section header. */
         u64 fs_header_offset = (ctx->format_version != NcaVersion_Nca0 ? (sizeof(NcaHeader) + (i * sizeof(NcaFsHeader))) : NCA_FS_SECTOR_OFFSET(fs_info->start_sector));
         if (!ncaReadContentFile(ctx, &(fs_ctx->encrypted_header), sizeof(NcaFsHeader), fs_header_offset))
         {
@@ -743,10 +678,6 @@ static bool ncaReadDecryptedHeader(NcaContext *ctx)
             return false;
         }
 
-        /* The AES-XTS sector number for each NCA FS header varies depending on the NCA format version. */
-        /* NCA3 uses sector number 0 for the NCA header, then increases it with each new sector (e.g. making the first NCA FS section header use sector number 2, and so on). */
-        /* NCA2 uses sector number 0 for each NCA FS section header. */
-        /* NCA0 uses sector number 0 for the NCA header, then uses sector number 0 for the rest of the data and increases it with each new sector. */
         Aes128XtsContext *aes_xts_ctx = (ctx->format_version != NcaVersion_Nca0 ? &hdr_aes_ctx : &nca0_fs_header_ctx);
         u64 sector = (ctx->format_version == NcaVersion_Nca3 ? (2U + i) : (ctx->format_version == NcaVersion_Nca2 ? 0 : (fs_info->start_sector - 2)));
 
@@ -778,14 +709,12 @@ static bool ncaKeyAreaCrypt(NcaContext *ctx, bool encrypt)
 
     const u8 *kaek = NULL, null_key[AES_128_KEY_SIZE] = {0};
 
-    /* Check if we're dealing with a NCA0 with a plaintext key area. */
     if (ncaIsVersion0KeyAreaEncrypted(ctx))
     {
         memcpy(dst_key_area, src_key_area, sizeof(NcaDecryptedKeyArea));
         return true;
     }
 
-    /* Get KAEK for these key generation and KAEK index values. */
     kaek = keysGetNcaKeyAreaEncryptionKey(ctx->header.kaek_index, ctx->key_generation);
     if (!kaek)
     {
@@ -793,19 +722,15 @@ static bool ncaKeyAreaCrypt(NcaContext *ctx, bool encrypt)
         return false;
     }
 
-    /* Clear destination key area. */
     memset(dst_key_area, 0, dst_key_area_size);
 
-    /* Process source key area. */
     for(u8 i = 0; i < key_count; i++)
     {
         const u8 *src_key = (src_key_area + (i * AES_128_KEY_SIZE));
         u8 *dst_key = (dst_key_area + (i * AES_128_KEY_SIZE));
 
-        /* Don't proceed if we're dealing with a null key. */
         if (!memcmp(src_key, null_key, AES_128_KEY_SIZE)) continue;
 
-        /* Process current key area entry. */
         aes128EcbCrypt(dst_key, src_key, kaek, encrypt);
     }
 
@@ -827,10 +752,8 @@ static bool ncaVerifyMainSignature(const NcaContext *ctx)
         return false;
     }
 
-    /* Retrieve modulus for the NCA main signature. */
     const u8 *modulus = (utilsIsDevelopmentUnit() ? g_ncaHeaderMainSignatureModuliDev[key_generation] : g_ncaHeaderMainSignatureModuliProd[key_generation]);
 
-    /* Verify NCA signature. */
     bool ret = rsa2048VerifySha256BasedPssSignature(&(ctx->header.magic), NCA_SIGNATURE_AREA_SIZE, ctx->header.main_signature, modulus, g_ncaHeaderMainSignaturePublicExponent, \
                                                     sizeof(g_ncaHeaderMainSignaturePublicExponent));
 
@@ -887,25 +810,21 @@ static bool ncaInitializeFsSectionContext(NcaContext *nca_ctx, u32 section_idx)
 
     bool skip_extra_checks = false, success = false;
 
-    /* Fill section context. */
     fs_ctx->enabled = false;
     fs_ctx->nca_ctx = nca_ctx;
     fs_ctx->section_idx = section_idx;
-    fs_ctx->section_type = NcaFsSectionType_Invalid;    /* Placeholder. */
+    fs_ctx->section_type = NcaFsSectionType_Invalid;
     fs_ctx->has_patch_indirect_layer = (fs_ctx->header.patch_info.indirect_bucket.size > 0);
     fs_ctx->has_patch_aes_ctr_ex_layer = (fs_ctx->header.patch_info.aes_ctr_ex_bucket.size > 0);
     fs_ctx->has_sparse_layer = (sparse_info->generation != 0);
     fs_ctx->has_compression_layer = (compression_bucket->offset != 0 && compression_bucket->size != 0);
     fs_ctx->cur_sparse_virtual_offset = 0;
 
-    /* Don't proceed if this NCA FS section isn't populated. */
     if (!ncaIsFsInfoEntryValid(fs_info))
     {
-        //LOG_MSG_DEBUG("Invalid FsInfo entry for section #%u in \"%s\". Skipping FS section.", section_idx, nca_ctx->content_id_str);
         goto end;
     }
 
-    /* Calculate NCA FS section header hash. Don't proceed if there's a checksum mismatch. */
     sha256CalculateHash(fs_header_hash_calc, &(fs_ctx->header), sizeof(NcaFsHeader));
     if (memcmp(fs_header_hash_calc, fs_header_hash, SHA256_HASH_SIZE) != 0)
     {
@@ -913,13 +832,11 @@ static bool ncaInitializeFsSectionContext(NcaContext *nca_ctx, u32 section_idx)
         goto end;
     }
 
-    /* Calculate section offset and size. */
     fs_ctx->section_offset = NCA_FS_SECTOR_OFFSET(fs_info->start_sector);
     fs_ctx->section_size = (NCA_FS_SECTOR_OFFSET(fs_info->end_sector) - fs_ctx->section_offset);
 
     utilsGenerateFormattedSizeString((double)fs_ctx->section_size, fs_ctx->section_size_str, sizeof(fs_ctx->section_size_str));
 
-    /* Check if we're dealing with an invalid start offset or an empty size. */
     if (fs_ctx->section_offset < sizeof(NcaHeader) || !fs_ctx->section_size)
     {
         LOG_MSG_ERROR("Invalid offset/size for FS section #%u in \"%s\" (0x%lX, 0x%lX). Skipping FS section.", section_idx, nca_ctx->content_id_str, fs_ctx->section_offset, \
@@ -927,17 +844,16 @@ static bool ncaInitializeFsSectionContext(NcaContext *nca_ctx, u32 section_idx)
         goto end;
     }
 
-    /* Determine FS section hash type. */
     fs_ctx->hash_type = fs_ctx->header.hash_type;
     if (fs_ctx->hash_type == NcaHashType_Auto || fs_ctx->hash_type == NcaHashType_AutoSha3)
     {
         switch(fs_ctx->section_idx)
         {
-            case 0: /* ExeFS Partition FS. */
-            case 2: /* Logo Partition FS. */
+            case 0:
+            case 2:
                 fs_ctx->hash_type = (fs_ctx->hash_type == NcaHashType_Auto ? NcaHashType_HierarchicalSha256 : NcaHashType_HierarchicalSha3256);
                 break;
-            case 1: /* RomFS. */
+            case 1:
                 fs_ctx->hash_type = (fs_ctx->hash_type == NcaHashType_Auto ? NcaHashType_HierarchicalIntegrity : NcaHashType_HierarchicalIntegritySha3);
                 break;
             default:
@@ -951,17 +867,16 @@ static bool ncaInitializeFsSectionContext(NcaContext *nca_ctx, u32 section_idx)
         goto end;
     }
 
-    /* Determine FS section encryption type. */
     fs_ctx->encryption_type = (nca_ctx->format_version == NcaVersion_Nca0 ? NcaEncryptionType_AesXts : fs_ctx->header.encryption_type);
     if (fs_ctx->encryption_type == NcaEncryptionType_Auto)
     {
         switch(fs_ctx->section_idx)
         {
-            case 0: /* ExeFS Partition FS. */
-            case 1: /* RomFS. */
+            case 0:
+            case 1:
                 fs_ctx->encryption_type = NcaEncryptionType_AesCtr;
                 break;
-            case 2: /* Logo Partition FS. */
+            case 2:
                 fs_ctx->encryption_type = NcaEncryptionType_None;
                 break;
             default:
@@ -975,10 +890,8 @@ static bool ncaInitializeFsSectionContext(NcaContext *nca_ctx, u32 section_idx)
         goto end;
     }
 
-    /* Check if we're dealing with a sparse layer. */
     if (fs_ctx->has_sparse_layer)
     {
-        /* Check if the sparse bucket is valid. */
         u64 raw_storage_offset = sparse_info->physical_offset;
         u64 raw_storage_size = (sparse_bucket->offset + sparse_bucket->size);
 
@@ -991,24 +904,20 @@ static bool ncaInitializeFsSectionContext(NcaContext *nca_ctx, u32 section_idx)
 
         if (raw_storage_size && sparse_bucket->header.entry_count)
         {
-            /* Update context. */
             fs_ctx->sparse_table_offset = (sparse_info->physical_offset + sparse_bucket->offset);
             fs_ctx->section_size = raw_storage_size;
         } else {
-            /* We can't really use this section. We'll just emit a warning and proceed anyway. */
             LOG_MSG_WARNING("Empty SparseInfo data detected for FS section #%u in \"%s\". Skipping extra checks.", section_idx, nca_ctx->content_id_str);
             skip_extra_checks = true;
         }
     }
 
-    /* Check if we're within boundaries. */
     if (!skip_extra_checks && (fs_ctx->section_offset + fs_ctx->section_size) > nca_ctx->content_size)
     {
         LOG_MSG_ERROR("FS section #%u in \"%s\" is out of NCA boundaries. Skipping FS section.", section_idx, nca_ctx->content_id_str);
         goto end;
     }
 
-    /* Determine FS section type. */
     switch(fs_ctx->header.fs_type)
     {
         case NcaFsType_RomFs:
@@ -1018,20 +927,17 @@ static bool ncaInitializeFsSectionContext(NcaContext *nca_ctx, u32 section_idx)
                     (fs_ctx->encryption_type == NcaEncryptionType_None || fs_ctx->encryption_type == NcaEncryptionType_AesCtrEx || \
                     (fs_ctx->encryption_type == NcaEncryptionType_AesCtrExSkipLayerHash && fs_ctx->hash_type != NcaHashType_None)))
                 {
-                    /* Patch RomFS. */
                     fs_ctx->section_type = NcaFsSectionType_PatchRomFs;
                 } else
                 if (!fs_ctx->has_patch_indirect_layer && !fs_ctx->has_patch_aes_ctr_ex_layer && \
                     ((fs_ctx->encryption_type >= NcaEncryptionType_None && fs_ctx->encryption_type <= NcaEncryptionType_AesCtr) || \
                     (fs_ctx->encryption_type == NcaEncryptionType_AesCtrSkipLayerHash && fs_ctx->hash_type != NcaHashType_None)))
                 {
-                    /* Regular RomFS. */
                     fs_ctx->section_type = NcaFsSectionType_RomFs;
                 }
             } else
             if (fs_ctx->hash_type == NcaHashType_HierarchicalSha256 && nca_ctx->format_version == NcaVersion_Nca0)
             {
-                /* NCA0 RomFS with XTS encryption. */
                 fs_ctx->section_type = NcaFsSectionType_Nca0RomFs;
             }
 
@@ -1041,7 +947,6 @@ static bool ncaInitializeFsSectionContext(NcaContext *nca_ctx, u32 section_idx)
                 ((fs_ctx->hash_type == NcaHashType_HierarchicalSha256 || fs_ctx->hash_type == NcaHashType_HierarchicalSha3256) && \
                 (fs_ctx->encryption_type < NcaEncryptionType_AesCtrEx || fs_ctx->encryption_type == NcaEncryptionType_AesCtrSkipLayerHash)))
             {
-                /* Partition FS with None, XTS or CTR encryption. */
                 fs_ctx->section_type = NcaFsSectionType_PartitionFs;
             }
 
@@ -1062,10 +967,8 @@ static bool ncaInitializeFsSectionContext(NcaContext *nca_ctx, u32 section_idx)
         goto end;
     }
 
-    /* Validate HashData boundaries. */
     if (!ncaFsSectionValidateHashDataBoundaries(fs_ctx)) goto end;
 
-    /* Get hash layer region size (offset must always be 0). */
     fs_ctx->hash_region.offset = 0;
     if (!ncaGetFsSectionHashTargetExtents(fs_ctx, &(fs_ctx->hash_region.size), NULL))
     {
@@ -1073,8 +976,6 @@ static bool ncaInitializeFsSectionContext(NcaContext *nca_ctx, u32 section_idx)
         goto end;
     }
 
-    /* Check if we're within physical boundaries, but only if we're not dealing with a Patch RomFS or a sparse layer. */
-    /* The hash layers before the target layer may exceed the section size. */
     if (fs_ctx->section_type != NcaFsSectionType_PatchRomFs && !fs_ctx->has_sparse_layer && (fs_ctx->hash_region.size > fs_ctx->section_size || \
         (fs_ctx->section_offset + fs_ctx->hash_region.size) > nca_ctx->content_size))
     {
@@ -1082,7 +983,6 @@ static bool ncaInitializeFsSectionContext(NcaContext *nca_ctx, u32 section_idx)
         goto end;
     }
 
-    /* Check if we should skip hash layer decryption while reading this FS section. */
     fs_ctx->skip_hash_layer_crypto = (fs_ctx->encryption_type == NcaEncryptionType_AesCtrSkipLayerHash || fs_ctx->encryption_type == NcaEncryptionType_AesCtrExSkipLayerHash);
     if (fs_ctx->skip_hash_layer_crypto && fs_ctx->hash_type == NcaHashType_None)
     {
@@ -1090,16 +990,13 @@ static bool ncaInitializeFsSectionContext(NcaContext *nca_ctx, u32 section_idx)
         goto end;
     }
 
-    /* Check if we're dealing with a compression layer. */
     if (fs_ctx->has_compression_layer)
     {
         u64 bucket_offset = 0;
         u64 bucket_size = compression_bucket->size;
 
-        /* Calculate section-relative compression bucket offset, but only if we're not dealing with a Patch RomFS or a section with a sparse layer. */
         if (fs_ctx->section_type != NcaFsSectionType_PatchRomFs && !fs_ctx->has_sparse_layer) bucket_offset = (fs_ctx->hash_region.size + compression_bucket->offset);
 
-        /* Check if the compression bucket is valid. Don't verify extents if we're dealing with a Patch RomFS or a section with a sparse layer. */
         if (!ncaVerifyBucketInfo(compression_bucket) || !compression_bucket->header.entry_count || (bucket_offset && (bucket_offset < sizeof(NcaHeader) || \
             (bucket_offset + bucket_size) > fs_ctx->section_size || (fs_ctx->section_offset + bucket_offset + bucket_size) > nca_ctx->content_size)))
         {
@@ -1109,34 +1006,27 @@ static bool ncaInitializeFsSectionContext(NcaContext *nca_ctx, u32 section_idx)
         }
     }
 
-    /* Initialize crypto data. */
     if ((!nca_ctx->rights_id_available || (nca_ctx->rights_id_available && nca_ctx->titlekey_retrieved)) && fs_ctx->encryption_type > NcaEncryptionType_None && \
         fs_ctx->encryption_type < NcaEncryptionType_Count)
     {
-        /* Initialize the partial AES counter for this section. */
         aes128CtrInitializePartialCtr(fs_ctx->ctr, fs_ctx->header.aes_ctr_upper_iv.value, fs_ctx->section_offset);
 
-        /* Initialize AES context. */
         if (nca_ctx->rights_id_available)
         {
-            /* AES-128-CTR is always used for FS crypto in NCAs with a rights ID. */
             aes128CtrContextCreate(&(fs_ctx->ctr_ctx), nca_ctx->titlekey, fs_ctx->ctr);
         } else {
             if (fs_ctx->encryption_type == NcaEncryptionType_AesXts)
             {
-                /* We need to create two different contexts with AES-128-XTS: one for decryption and another one for encryption. */
                 aes128XtsContextCreate(&(fs_ctx->xts_decrypt_ctx), nca_ctx->decrypted_key_area.aes_xts_1, nca_ctx->decrypted_key_area.aes_xts_2, false);
                 aes128XtsContextCreate(&(fs_ctx->xts_encrypt_ctx), nca_ctx->decrypted_key_area.aes_xts_1, nca_ctx->decrypted_key_area.aes_xts_2, true);
             } else
             if (fs_ctx->encryption_type >= NcaEncryptionType_AesCtr && fs_ctx->encryption_type <= NcaEncryptionType_AesCtrExSkipLayerHash)
             {
-                /* Patch RomFS sections also use the AES-128-CTR key from the decrypted NCA key area, for some reason. */
                 aes128CtrContextCreate(&(fs_ctx->ctr_ctx), nca_ctx->decrypted_key_area.aes_ctr, fs_ctx->ctr);
             }
         }
     }
 
-    /* Enable FS context if we got up to this point. */
     fs_ctx->enabled = success = true;
 
 end:
@@ -1145,8 +1035,6 @@ end:
 
 static bool ncaFsSectionValidateHashDataBoundaries(const NcaFsSectionContext *ctx)
 {
-    /* Return right away if we're dealing with a Patch RomFS or if a sparse layer is used. */
-    /* We can't validate what we don't fully have access to. */
     if (ctx->section_type == NcaFsSectionType_PatchRomFs || ctx->has_sparse_layer) return true;
 
 #if LOG_LEVEL <= LOG_LEVEL_WARNING
@@ -1159,7 +1047,6 @@ static bool ncaFsSectionValidateHashDataBoundaries(const NcaFsSectionContext *ct
     switch(ctx->hash_type)
     {
         case NcaHashType_None:
-            /* Nothing to validate. */
             success = true;
             break;
         case NcaHashType_HierarchicalSha256:
@@ -1175,7 +1062,6 @@ static bool ncaFsSectionValidateHashDataBoundaries(const NcaFsSectionContext *ct
 
             for(u32 i = 0; i < hash_data->hash_region_count; i++)
             {
-                /* Validate all hash regions boundaries. */
                 const NcaRegion *hash_region = &(hash_data->hash_region[i]);
                 if (hash_region->offset < accum || !hash_region->size || (i < (hash_data->hash_region_count - 1) && (hash_region->offset + hash_region->size) > ctx->section_size))
                 {
@@ -1204,7 +1090,6 @@ static bool ncaFsSectionValidateHashDataBoundaries(const NcaFsSectionContext *ct
 
             for(u32 i = 0; i < NCA_IVFC_LEVEL_COUNT; i++)
             {
-                /* Validate all level informations boundaries. */
                 const NcaHierarchicalIntegrityVerificationLevelInformation *lvl_info = &(hash_data->info_level_hash.level_information[i]);
                 if (lvl_info->offset < accum || !lvl_info->size || !lvl_info->block_order || (i < (NCA_IVFC_LEVEL_COUNT - 1) && (lvl_info->offset + lvl_info->size) > ctx->section_size))
                 {
@@ -1263,13 +1148,10 @@ static bool _ncaReadFsSection(NcaFsSectionContext *ctx, void *out, u64 read_size
         goto end;
     }
 
-    /* Check if we're about to read a plaintext hash layer. */
     if (ncaFsSectionCheckPlaintextHashRegionAccess(ctx, offset, read_size, &plaintext_area))
     {
         bool plaintext_first = (plaintext_area.offset == offset);
 
-        /* Read first chunk. */
-        /* It may be plaintext or not depending on the returned hash region properties. */
         block_size = (plaintext_first ? plaintext_area.size : (plaintext_area.offset - offset));
 
         if ((plaintext_first && !ncaReadContentFile(nca_ctx, out, block_size, content_offset)) || (!plaintext_first && !_ncaReadFsSection(ctx, out, block_size, offset)))
@@ -1279,14 +1161,11 @@ static bool _ncaReadFsSection(NcaFsSectionContext *ctx, void *out, u64 read_size
             goto end;
         }
 
-        /* Update parameters. */
         read_size -= block_size;
         offset += block_size;
         content_offset += block_size;
         if (sparse_virtual_offset) ctx->cur_sparse_virtual_offset += block_size;
 
-        /* Read second chunk. */
-        /* It may be plaintext or not depending on the returned hash region properties. */
         if (read_size && ((plaintext_first && !_ncaReadFsSection(ctx, (u8*)out + block_size, read_size, offset)) || \
             (!plaintext_first && !ncaReadContentFile(nca_ctx, (u8*)out + block_size, read_size, content_offset))))
         {
@@ -1300,26 +1179,22 @@ static bool _ncaReadFsSection(NcaFsSectionContext *ctx, void *out, u64 read_size
         goto end;
     }
 
-    /* Optimization for reads from plaintext FS sections or reads that are aligned to the AES-CTR / AES-XTS sector size. */
     if (ctx->encryption_type == NcaEncryptionType_None || \
         (ctx->encryption_type == NcaEncryptionType_AesXts && !(content_offset % NCA_AES_XTS_SECTOR_SIZE) && !(read_size % NCA_AES_XTS_SECTOR_SIZE)) || \
         (ctx->encryption_type >= NcaEncryptionType_AesCtr && ctx->encryption_type <= NcaEncryptionType_AesCtrExSkipLayerHash && !(content_offset % AES_BLOCK_SIZE) && !(read_size % AES_BLOCK_SIZE)))
     {
-        /* Read data. */
         if (!ncaReadContentFile(nca_ctx, out, read_size, content_offset))
         {
             LOG_MSG_ERROR("Failed to read 0x%lX bytes data block at offset 0x%lX from NCA \"%s\" FS section #%u! (aligned).", read_size, content_offset, nca_ctx->content_id_str, ctx->section_idx);
             goto end;
         }
 
-        /* Return right away if we're dealing with a plaintext FS section. */
         if (ctx->encryption_type == NcaEncryptionType_None)
         {
             ret = true;
             goto end;
         }
 
-        /* Decrypt data. */
         if (ctx->encryption_type == NcaEncryptionType_AesXts)
         {
             sector_num = ((nca_ctx->format_version != NcaVersion_Nca0 ? offset : (content_offset - sizeof(NcaHeader))) / NCA_AES_XTS_SECTOR_SIZE);
@@ -1343,7 +1218,6 @@ static bool _ncaReadFsSection(NcaFsSectionContext *ctx, void *out, u64 read_size
         goto end;
     }
 
-    /* Calculate offsets and block sizes. */
     block_start_offset = ALIGN_DOWN(content_offset, ctx->encryption_type == NcaEncryptionType_AesXts ? NCA_AES_XTS_SECTOR_SIZE : AES_BLOCK_SIZE);
     block_end_offset = ALIGN_UP(content_offset + read_size, ctx->encryption_type == NcaEncryptionType_AesXts ? NCA_AES_XTS_SECTOR_SIZE : AES_BLOCK_SIZE);
     block_size = (block_end_offset - block_start_offset);
@@ -1352,7 +1226,6 @@ static bool _ncaReadFsSection(NcaFsSectionContext *ctx, void *out, u64 read_size
     chunk_size = (block_size > NCA_CRYPTO_BUFFER_SIZE ? NCA_CRYPTO_BUFFER_SIZE : block_size);
     out_chunk_size = (block_size > NCA_CRYPTO_BUFFER_SIZE ? (NCA_CRYPTO_BUFFER_SIZE - data_start_offset) : read_size);
 
-    /* Read data. */
     if (!ncaReadContentFile(nca_ctx, g_ncaCryptoBuffer, chunk_size, block_start_offset))
     {
         LOG_MSG_ERROR("Failed to read 0x%lX bytes encrypted data block at offset 0x%lX from NCA \"%s\" FS section #%u! (unaligned).", chunk_size, block_start_offset, nca_ctx->content_id_str, \
@@ -1360,7 +1233,6 @@ static bool _ncaReadFsSection(NcaFsSectionContext *ctx, void *out, u64 read_size
         goto end;
     }
 
-    /* Decrypt data. */
     if (ctx->encryption_type == NcaEncryptionType_AesXts)
     {
         sector_num = ((nca_ctx->format_version != NcaVersion_Nca0 ? offset : (content_offset - sizeof(NcaHeader))) / NCA_AES_XTS_SECTOR_SIZE);
@@ -1380,10 +1252,8 @@ static bool _ncaReadFsSection(NcaFsSectionContext *ctx, void *out, u64 read_size
         aes128CtrCrypt(&(ctx->ctr_ctx), g_ncaCryptoBuffer, g_ncaCryptoBuffer, chunk_size);
     }
 
-    /* Copy decrypted data. */
     memcpy(out, g_ncaCryptoBuffer + data_start_offset, out_chunk_size);
 
-    /* Perform another read if required. */
     if (sparse_virtual_offset && block_size > NCA_CRYPTO_BUFFER_SIZE) ctx->cur_sparse_virtual_offset += out_chunk_size;
     ret = (block_size > NCA_CRYPTO_BUFFER_SIZE ? _ncaReadFsSection(ctx, (u8*)out + out_chunk_size, read_size - out_chunk_size, offset + out_chunk_size) : true);
 
@@ -1402,7 +1272,6 @@ static bool ncaFsSectionCheckPlaintextHashRegionAccess(const NcaFsSectionContext
 
     memset(out_region, 0, sizeof(NcaRegion));
 
-    /* Check if our region contains the access. */
     if (hash_region->offset <= offset)
     {
         if (offset < (hash_region->offset + hash_region->size))
@@ -1448,17 +1317,14 @@ static bool _ncaReadAesCtrExStorage(NcaFsSectionContext *ctx, void *out, u64 rea
         goto end;
     }
 
-    /* Optimization for reads that are aligned to the AES-CTR sector size. */
     if (!decrypt || (!(content_offset % AES_BLOCK_SIZE) && !(read_size % AES_BLOCK_SIZE)))
     {
-        /* Read data. */
         if (!ncaReadContentFile(nca_ctx, out, read_size, content_offset))
         {
             LOG_MSG_ERROR("Failed to read 0x%lX bytes data block at offset 0x%lX from NCA \"%s\" FS section #%u! (aligned).", read_size, content_offset, nca_ctx->content_id_str, ctx->section_idx);
             goto end;
         }
 
-        /* Decrypt data, if needed. */
         if (decrypt)
         {
             aes128CtrUpdatePartialCtrEx(ctx->ctr, ctr_val, content_offset);
@@ -1470,7 +1336,6 @@ static bool _ncaReadAesCtrExStorage(NcaFsSectionContext *ctx, void *out, u64 rea
         goto end;
     }
 
-    /* Calculate offsets and block sizes. */
     block_start_offset = ALIGN_DOWN(content_offset, AES_BLOCK_SIZE);
     block_end_offset = ALIGN_UP(content_offset + read_size, AES_BLOCK_SIZE);
     block_size = (block_end_offset - block_start_offset);
@@ -1479,7 +1344,6 @@ static bool _ncaReadAesCtrExStorage(NcaFsSectionContext *ctx, void *out, u64 rea
     chunk_size = (block_size > NCA_CRYPTO_BUFFER_SIZE ? NCA_CRYPTO_BUFFER_SIZE : block_size);
     out_chunk_size = (block_size > NCA_CRYPTO_BUFFER_SIZE ? (NCA_CRYPTO_BUFFER_SIZE - data_start_offset) : read_size);
 
-    /* Read data. */
     if (!ncaReadContentFile(nca_ctx, g_ncaCryptoBuffer, chunk_size, block_start_offset))
     {
         LOG_MSG_ERROR("Failed to read 0x%lX bytes encrypted data block at offset 0x%lX from NCA \"%s\" FS section #%u! (unaligned).", chunk_size, block_start_offset, nca_ctx->content_id_str, \
@@ -1487,12 +1351,10 @@ static bool _ncaReadAesCtrExStorage(NcaFsSectionContext *ctx, void *out, u64 rea
         goto end;
     }
 
-    /* Decrypt data. */
     aes128CtrUpdatePartialCtrEx(ctx->ctr, ctr_val, block_start_offset);
     aes128CtrContextResetCtr(&(ctx->ctr_ctx), ctx->ctr);
     aes128CtrCrypt(&(ctx->ctr_ctx), g_ncaCryptoBuffer, g_ncaCryptoBuffer, chunk_size);
 
-    /* Copy decrypted data. */
     memcpy(out, g_ncaCryptoBuffer + data_start_offset, out_chunk_size);
 
     ret = (block_size > NCA_CRYPTO_BUFFER_SIZE ? _ncaReadAesCtrExStorage(ctx, (u8*)out + out_chunk_size, read_size - out_chunk_size, offset + out_chunk_size, ctr_val, decrypt) : true);
@@ -1511,7 +1373,6 @@ static void ncaCalculateLayerHash(void *dst, const void *src, size_t size, bool 
     }
 }
 
-/* In this function, the term "layer" is used as a generic way to refer to both HierarchicalSha256 hash regions and HierarchicalIntegrity verification levels. */
 static bool ncaGenerateHashDataPatch(NcaFsSectionContext *ctx, const void *data, u64 data_size, u64 data_offset, void *out, bool is_integrity_patch)
 {
     NcaContext *nca_ctx = NULL;
@@ -1542,7 +1403,6 @@ static bool ncaGenerateHashDataPatch(NcaFsSectionContext *ctx, const void *data,
         goto end;
     }
 
-    /* Clear output patch. */
     if (!is_integrity_patch)
     {
         ncaFreeHierarchicalSha256Patch(hierarchical_sha256_patch);
@@ -1550,10 +1410,8 @@ static bool ncaGenerateHashDataPatch(NcaFsSectionContext *ctx, const void *data,
         ncaFreeHierarchicalIntegrityPatch(hierarchical_integrity_patch);
     }
 
-    /* Check if we should use SHA3-256 instead of SHA-256 for layer hash calculation. */
     use_sha3 = (ctx->hash_type == NcaHashType_HierarchicalSha3256 || ctx->hash_type == NcaHashType_HierarchicalIntegritySha3);
 
-    /* Process each layer. */
     for(u32 i = layer_count; i > 0; i--)
     {
         u64 hash_block_size = 0;
@@ -1566,7 +1424,6 @@ static bool ncaGenerateHashDataPatch(NcaFsSectionContext *ctx, const void *data,
 
         NcaHashDataPatch *cur_layer_patch = NULL;
 
-        /* Retrieve current layer properties. */
         hash_block_size = (!is_integrity_patch ? ctx->header.hash_data.hierarchical_sha256_data.hash_block_size : \
                            NCA_IVFC_BLOCK_SIZE(ctx->header.hash_data.integrity_meta_info.info_level_hash.level_information[i - 1].block_order));
 
@@ -1576,8 +1433,6 @@ static bool ncaGenerateHashDataPatch(NcaFsSectionContext *ctx, const void *data,
         cur_layer_size = (!is_integrity_patch ? ctx->header.hash_data.hierarchical_sha256_data.hash_region[i - 1].size : \
                           ctx->header.hash_data.integrity_meta_info.info_level_hash.level_information[i - 1].size);
 
-        /* Retrieve parent layer properties. */
-        /* If this is the master layer, then no properties are retrieved, since it is verified by the master hash from the HashData block in the NCA FS section header. */
         if (i > 1)
         {
             parent_layer_offset = (!is_integrity_patch ? ctx->header.hash_data.hierarchical_sha256_data.hash_region[i - 2].offset : \
@@ -1587,7 +1442,6 @@ static bool ncaGenerateHashDataPatch(NcaFsSectionContext *ctx, const void *data,
                                  ctx->header.hash_data.integrity_meta_info.info_level_hash.level_information[i - 2].size);
         }
 
-        /* Validate layer properties. */
         if (hash_block_size <= 1 || !cur_layer_size || (cur_layer_offset + cur_layer_size) > ctx->section_size || (i > 1 && (!parent_layer_size || \
             (parent_layer_offset + parent_layer_size) > ctx->section_size)))
         {
@@ -1595,13 +1449,10 @@ static bool ncaGenerateHashDataPatch(NcaFsSectionContext *ctx, const void *data,
             goto end;
         }
 
-        /* Retrieve pointer to the current layer patch. */
         cur_layer_patch = (!is_integrity_patch ? &(hierarchical_sha256_patch->hash_region_patch[i - 1]) : &(hierarchical_integrity_patch->hash_level_patch[i - 1]));
 
-        /* Calculate required offsets and sizes. */
         if (i > 1)
         {
-            /* HierarchicalSha256 hash region with index 1 through 4, or HierarchicalIntegrity verification level with index 1 through 5. */
             cur_layer_read_start_offset = (cur_layer_offset + ALIGN_DOWN(cur_data_offset, hash_block_size));
             cur_layer_read_end_offset = (cur_layer_offset + ALIGN_UP(cur_data_offset + cur_data_size, hash_block_size));
             cur_layer_read_size = (cur_layer_read_end_offset - cur_layer_read_start_offset);
@@ -1609,8 +1460,6 @@ static bool ncaGenerateHashDataPatch(NcaFsSectionContext *ctx, const void *data,
             parent_layer_read_start_offset = ((cur_data_offset / hash_block_size) * SHA256_HASH_SIZE);
             parent_layer_read_size = ((cur_layer_read_size / hash_block_size) * SHA256_HASH_SIZE);
         } else {
-            /* HierarchicalSha256 master hash region, or HierarchicalIntegrity master verification level. Both with index 0. */
-            /* The master hash is calculated over the whole layer and saved to the HashData block from the NCA FS section header. */
             cur_layer_read_start_offset = cur_layer_offset;
             cur_layer_read_end_offset = (cur_layer_offset + cur_layer_size);
             cur_layer_read_size = cur_layer_size;
@@ -1618,7 +1467,6 @@ static bool ncaGenerateHashDataPatch(NcaFsSectionContext *ctx, const void *data,
 
         cur_layer_read_patch_offset = (cur_data_offset - ALIGN_DOWN(cur_data_offset, hash_block_size));
 
-        /* Allocate memory for our current layer block. */
         cur_layer_block = calloc(cur_layer_read_size, sizeof(u8));
         if (!cur_layer_block)
         {
@@ -1626,27 +1474,22 @@ static bool ncaGenerateHashDataPatch(NcaFsSectionContext *ctx, const void *data,
             goto end;
         }
 
-        /* Adjust current layer read size to avoid read errors (if needed). */
         if (cur_layer_read_end_offset > (cur_layer_offset + cur_layer_size))
         {
             cur_layer_read_end_offset = (cur_layer_offset + cur_layer_size);
             cur_layer_read_size = (cur_layer_read_end_offset - cur_layer_read_start_offset);
         }
 
-        /* Read current layer block. */
         if (!_ncaReadFsSection(ctx, cur_layer_block, cur_layer_read_size, cur_layer_read_start_offset))
         {
             LOG_MSG_ERROR("Failed to read 0x%lX bytes long hierarchical layer #%u data block from offset 0x%lX! (current).", cur_layer_read_size, i - 1, cur_layer_read_start_offset);
             goto end;
         }
 
-        /* Replace current layer block data. */
         memcpy(cur_layer_block + cur_layer_read_patch_offset, (i == layer_count ? data : cur_data), cur_data_size);
 
-        /* Recalculate hashes. */
         if (i > 1)
         {
-            /* Allocate memory for our parent layer block. */
             parent_layer_block = calloc(parent_layer_read_size, sizeof(u8));
             if (!parent_layer_block)
             {
@@ -1654,30 +1497,24 @@ static bool ncaGenerateHashDataPatch(NcaFsSectionContext *ctx, const void *data,
                 goto end;
             }
 
-            /* Read parent layer block. */
             if (!_ncaReadFsSection(ctx, parent_layer_block, parent_layer_read_size, parent_layer_offset + parent_layer_read_start_offset))
             {
                 LOG_MSG_ERROR("Failed to read 0x%lX bytes long hierarchical layer #%u data block from offset 0x%lX! (parent).", parent_layer_read_size, i - 2, parent_layer_read_start_offset);
                 goto end;
             }
 
-            /* HierarchicalSha256: size is truncated for blocks smaller than the hash block size. */
-            /* HierarchicalIntegrity: size *isn't* truncated for blocks smaller than the hash block size, so we just keep using the same hash block size throughout the loop. */
-            /*                        For these specific cases, the rest of the block should be filled with zeroes (already taken care of by using calloc()). */
             for(u64 j = 0, k = 0; j < cur_layer_read_size; j += hash_block_size, k++)
             {
                 if (!is_integrity_patch && hash_block_size > (cur_layer_read_size - j)) hash_block_size = (cur_layer_read_size - j);
                 ncaCalculateLayerHash(parent_layer_block + (k * SHA256_HASH_SIZE), cur_layer_block + j, hash_block_size, use_sha3);
             }
         } else {
-            /* Recalculate master hash from the HashData area. */
             u8 *master_hash = (!is_integrity_patch ? ctx->header.hash_data.hierarchical_sha256_data.master_hash : ctx->header.hash_data.integrity_meta_info.master_hash);
             ncaCalculateLayerHash(master_hash, cur_layer_block, cur_layer_read_size, use_sha3);
         }
 
         if (!ctx->skip_hash_layer_crypto || i == layer_count)
         {
-            /* Reencrypt current layer block (if needed). */
             cur_layer_patch->data = ncaGenerateEncryptedFsSectionBlock(ctx, cur_layer_block + cur_layer_read_patch_offset, cur_data_size, cur_layer_offset + cur_data_offset, \
                                                                         &(cur_layer_patch->size), &(cur_layer_patch->offset));
             if (!cur_layer_patch->data)
@@ -1686,7 +1523,6 @@ static bool ncaGenerateHashDataPatch(NcaFsSectionContext *ctx, const void *data,
                 goto end;
             }
         } else {
-            /* Allocate memory for the data block and copy its information. */
             cur_layer_patch->data = malloc(cur_data_size);
             if (!cur_layer_patch->data)
             {
@@ -1699,16 +1535,13 @@ static bool ncaGenerateHashDataPatch(NcaFsSectionContext *ctx, const void *data,
             cur_layer_patch->offset = (ctx->section_offset + cur_layer_offset + cur_data_offset);
         }
 
-        /* Free current layer block. */
         free(cur_layer_block);
         cur_layer_block = NULL;
 
         if (i > 1)
         {
-            /* Free previous layer block (if needed). */
             if (cur_data) free(cur_data);
 
-            /* Prepare data for the next layer. */
             cur_data = parent_layer_block;
             cur_data_offset = parent_layer_read_start_offset;
             cur_data_size = parent_layer_read_size;
@@ -1716,13 +1549,10 @@ static bool ncaGenerateHashDataPatch(NcaFsSectionContext *ctx, const void *data,
         }
     }
 
-    /* Recalculate FS header hash. */
     sha256CalculateHash(nca_ctx->header.fs_header_hash[ctx->section_idx].hash, &(ctx->header), sizeof(NcaFsHeader));
 
-    /* Copy content ID. */
     memcpy(!is_integrity_patch ? &(hierarchical_sha256_patch->content_id) : &(hierarchical_integrity_patch->content_id), &(nca_ctx->content_id), sizeof(NcmContentId));
 
-    /* Set hash region count (if needed). */
     if (!is_integrity_patch) hierarchical_sha256_patch->hash_region_count = layer_count;
 
     success = true;
@@ -1747,11 +1577,9 @@ end:
 
 static bool ncaWritePatchToMemoryBuffer(const NcaContext *ctx, const void *patch, u64 patch_size, u64 patch_offset, void *buf, u64 buf_size, u64 buf_offset)
 {
-    /* Return right away if we're dealing with invalid parameters, or if the buffer data is not part of the range covered by the patch (last two conditions). */
     if (!ctx || !patch || !patch_size || (patch_offset + patch_size) > ctx->content_size || (buf_offset + buf_size) <= patch_offset || \
         (patch_offset + patch_size) <= buf_offset) return false;
 
-    /* Overwrite buffer data using patch data. */
     u64 patch_block_offset = (patch_offset < buf_offset ? (buf_offset - patch_offset) : 0);
     u64 patch_remaining_size = (patch_size - patch_block_offset);
 
@@ -1768,11 +1596,6 @@ static bool ncaWritePatchToMemoryBuffer(const NcaContext *ctx, const void *patch
     return ((patch_block_offset + buf_block_size) == patch_size);
 }
 
-/// Returns a pointer to a dynamically allocated buffer used to encrypt the input plaintext data, based on the encryption type used by the input NCA FS section, as well as its offset and size.
-/// Input offset must be relative to the start of the NCA FS section.
-/// Output size and offset are guaranteed to be aligned to the AES sector size used by the encryption type from the FS section.
-/// Output offset is relative to the start of the NCA content file, making it easier to use the output encrypted block to seamlessly replace data while dumping a NCA.
-/// This function doesn't support Patch RomFS sections, nor sections with Sparse and/or Compressed storages.
 static void *ncaGenerateEncryptedFsSectionBlock(NcaFsSectionContext *ctx, const void *data, u64 data_size, u64 data_offset, u64 *out_block_size, u64 *out_block_offset)
 {
     u8 *out = NULL;
@@ -1803,12 +1626,10 @@ static void *ncaGenerateEncryptedFsSectionBlock(NcaFsSectionContext *ctx, const 
         goto end;
     }
 
-    /* Optimization for blocks from plaintext FS sections or blocks that are aligned to the AES-CTR / AES-XTS sector size. */
     if (ctx->encryption_type == NcaEncryptionType_None || \
         (ctx->encryption_type == NcaEncryptionType_AesXts && !(content_offset % NCA_AES_XTS_SECTOR_SIZE) && !(data_size % NCA_AES_XTS_SECTOR_SIZE)) || \
         ((ctx->encryption_type == NcaEncryptionType_AesCtr || ctx->encryption_type == NcaEncryptionType_AesCtrSkipLayerHash) && !(content_offset % AES_BLOCK_SIZE) && !(data_size % AES_BLOCK_SIZE)))
     {
-        /* Allocate memory. */
         out = malloc(data_size);
         if (!out)
         {
@@ -1816,10 +1637,8 @@ static void *ncaGenerateEncryptedFsSectionBlock(NcaFsSectionContext *ctx, const 
             goto end;
         }
 
-        /* Copy data. */
         memcpy(out, data, data_size);
 
-        /* Encrypt data. */
         if (ctx->encryption_type == NcaEncryptionType_AesXts)
         {
             sector_num = ((nca_ctx->format_version != NcaVersion_Nca0 ? data_offset : (content_offset - sizeof(NcaHeader))) / NCA_AES_XTS_SECTOR_SIZE);
@@ -1845,7 +1664,6 @@ static void *ncaGenerateEncryptedFsSectionBlock(NcaFsSectionContext *ctx, const 
         goto end;
     }
 
-    /* Calculate block offsets and size. */
     block_start_offset = ALIGN_DOWN(data_offset, ctx->encryption_type == NcaEncryptionType_AesXts ? NCA_AES_XTS_SECTOR_SIZE : AES_BLOCK_SIZE);
     block_end_offset = ALIGN_UP(data_offset + data_size, ctx->encryption_type == NcaEncryptionType_AesXts ? NCA_AES_XTS_SECTOR_SIZE : AES_BLOCK_SIZE);
     block_size = (block_end_offset - block_start_offset);
@@ -1853,7 +1671,6 @@ static void *ncaGenerateEncryptedFsSectionBlock(NcaFsSectionContext *ctx, const 
     plain_chunk_offset = (data_offset - block_start_offset);
     content_offset = (ctx->section_offset + block_start_offset);
 
-    /* Allocate memory. */
     out = malloc(block_size);
     if (!out)
     {
@@ -1861,17 +1678,14 @@ static void *ncaGenerateEncryptedFsSectionBlock(NcaFsSectionContext *ctx, const 
         goto end;
     }
 
-    /* Read decrypted data using aligned offset and size. */
     if (!_ncaReadFsSection(ctx, out, block_size, block_start_offset))
     {
         LOG_MSG_ERROR("Failed to read decrypted NCA \"%s\" FS section #%u data block!", nca_ctx->content_id_str, ctx->section_idx);
         goto end;
     }
 
-    /* Replace plaintext data. */
     memcpy(out + plain_chunk_offset, data, data_size);
 
-    /* Reencrypt data. */
     if (ctx->encryption_type == NcaEncryptionType_AesXts)
     {
         sector_num = ((nca_ctx->format_version != NcaVersion_Nca0 ? block_start_offset : (content_offset - sizeof(NcaHeader))) / NCA_AES_XTS_SECTOR_SIZE);

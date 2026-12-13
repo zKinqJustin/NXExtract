@@ -31,44 +31,32 @@ extern "C" {
 #endif
 
 typedef enum : u8 {
-    NcaStorageBaseStorageType_Invalid    = 0,   ///< Placeholder.
+    NcaStorageBaseStorageType_Invalid    = 0,
     NcaStorageBaseStorageType_Regular    = 1,
     NcaStorageBaseStorageType_Sparse     = 2,
     NcaStorageBaseStorageType_Indirect   = 3,
     NcaStorageBaseStorageType_Compressed = 4,
-    NcaStorageBaseStorageType_Count      = 5    ///< Total values supported by this enum.
+    NcaStorageBaseStorageType_Count      = 5
 } NcaStorageBaseStorageType;
 
-/// Used to perform multi-layered reads within a single NCA FS section.
 typedef struct {
     NcaStorageBaseStorageType base_storage_type;
-    NcaFsSectionContext *nca_fs_ctx;                ///< NCA FS section context used to initialize this context.
-    BucketTreeContext *sparse_storage;              ///< Sparse storage context.
-    BucketTreeContext *aes_ctr_ex_storage;          ///< AesCtrEx storage context.
-    BucketTreeContext *indirect_storage;            ///< Indirect storage context.
-    BucketTreeContext *compressed_storage;          ///< Compressed storage context.
+    NcaFsSectionContext *nca_fs_ctx;
+    BucketTreeContext *sparse_storage;
+    BucketTreeContext *aes_ctr_ex_storage;
+    BucketTreeContext *indirect_storage;
+    BucketTreeContext *compressed_storage;
 } NcaStorageContext;
 
-/// Initializes a NCA storage context using a NCA FS section context, optionally providing a pointer to a base NcaStorageContext.
-/// 'base_ctx' shall be provided if dealing with a patch NCA with available base NCA data. This is needed to perform combined reads between a base NCA and a patch NCA.
-/// 'base_ctx' shall be NULL if dealing with a base NCA *or* a patch NCA with missing base NCA data.
 bool ncaStorageInitializeContext(NcaStorageContext *out, NcaFsSectionContext *nca_fs_ctx, NcaStorageContext *base_ctx);
 
-/// Retrieves the underlying NCA FS section's hierarchical hash target layer extents. Virtual extents may be returned, depending on the base storage type.
-/// Output offset is relative to the start of the NCA FS section.
-/// Either 'out_offset' or 'out_size' can be NULL, but at least one of them must be a valid pointer.
 bool ncaStorageGetHashTargetExtents(const NcaStorageContext *ctx, u64 *out_offset, u64 *out_size);
 
-/// Reads data from the NCA storage using a previously initialized NcaStorageContext.
 bool ncaStorageRead(NcaStorageContext *ctx, void *out, u64 read_size, u64 offset);
 
-/// Checks if the provided block extents are within the provided Patch NcaStorageContext's Indirect Storage.
 bool ncaStorageIsBlockWithinPatchStorageRange(NcaStorageContext *ctx, u64 offset, u64 size, bool *out);
 
-/// Frees a previously initialized NCA storage context.
 void ncaStorageFreeContext(NcaStorageContext *ctx);
-
-/// Helper inline functions.
 
 NX_INLINE bool ncaStorageIsValidContext(const NcaStorageContext *ctx)
 {
@@ -80,4 +68,4 @@ NX_INLINE bool ncaStorageIsValidContext(const NcaStorageContext *ctx)
 }
 #endif
 
-#endif /* __NCA_STORAGE_H__ */
+#endif

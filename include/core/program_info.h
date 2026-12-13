@@ -32,30 +32,20 @@ extern "C" {
 #endif
 
 typedef struct {
-    NcaContext *nca_ctx;                ///< Pointer to the NCA context for the Program NCA from which program data (NPDM / NSO) is retrieved.
-    PartitionFileSystemContext pfs_ctx; ///< PartitionFileSystemContext for the Program NCA ExeFS, which is where program data (NPDM / NSO) is stored.
-    NpdmContext npdm_ctx;               ///< NpdmContext for the NPDM stored in Program NCA ExeFS.
-    u32 nso_count;                      ///< Number of NSOs stored in Program NCA FS section #0.
-    NsoContext *nso_ctx;                ///< Pointer to a dynamically allocated buffer that holds 'nso_count' NSO contexts.
-    char *authoring_tool_xml;           ///< Pointer to a dynamically allocated, NULL-terminated buffer that holds AuthoringTool-like XML data.
-                                        ///< This is always NULL unless programInfoGenerateAuthoringToolXml() is used on this ProgramInfoContext.
-    u64 authoring_tool_xml_size;        ///< Size for the AuthoringTool-like XML. This is essentially the same as using strlen() on 'authoring_tool_xml'.
-                                        ///< This is always 0 unless programInfoGenerateAuthoringToolXml() is used on this ProgramInfoContext.
+    NcaContext *nca_ctx;
+    PartitionFileSystemContext pfs_ctx;
+    NpdmContext npdm_ctx;
+    u32 nso_count;
+    NsoContext *nso_ctx;
+    char *authoring_tool_xml;
+    u64 authoring_tool_xml_size;
 } ProgramInfoContext;
 
-/// Initializes a ProgramInfoContext using a previously initialized NcaContext (which must belong to a Program NCA).
 bool programInfoInitializeContext(ProgramInfoContext *out, NcaContext *nca_ctx);
 
-/// Generates an AuthoringTool-like XML using information from a previously initialized ProgramInfoContext.
-/// If the function succeeds, XML data and size will get saved to the 'authoring_tool_xml' and 'authoring_tool_xml_size' members from the ProgramInfoContext.
 bool programInfoGenerateAuthoringToolXml(ProgramInfoContext *program_info_ctx);
 
-/// Returns a pointer to a NsoContext within a previously initialized ProgramInfoContext that matches the provided NSO filename.
-/// The returned NsoContext belongs to the provided ProgramInfoContext, and as such, it should not be freed manually.
-/// Returns NULL if an error occurs or if a NSO binary with a matching filename can't be found.
 NsoContext *programInfoGetNsoContextByFilename(ProgramInfoContext *program_info_ctx, const char *filename);
-
-/// Helper inline functions.
 
 NX_INLINE void programInfoFreeContext(ProgramInfoContext *program_info_ctx)
 {
@@ -83,4 +73,4 @@ NX_INLINE bool programInfoIsValidContext(const ProgramInfoContext *program_info_
 }
 #endif
 
-#endif /* __PROGRAM_INFO_H__ */
+#endif

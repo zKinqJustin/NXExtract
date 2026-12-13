@@ -28,10 +28,10 @@
 extern "C" {
 #endif
 
-#define HFS0_MAGIC  0x48465330  /* "HFS0". */
+#define HFS0_MAGIC  0x48465330
 
 typedef struct {
-    u32 magic;              ///< "HFS0".
+    u32 magic;
     u32 entry_count;
     u32 name_table_size;
     u8 reserved[0x4];
@@ -51,46 +51,33 @@ typedef struct {
 NXDT_ASSERT(HashFileSystemEntry, 0x40);
 
 typedef enum : u8 {
-    HashFileSystemPartitionType_None   = 0, ///< Not a real value.
+    HashFileSystemPartitionType_None   = 0,
     HashFileSystemPartitionType_Root   = 1,
     HashFileSystemPartitionType_Update = 2,
-    HashFileSystemPartitionType_Logo   = 3, ///< Only available in GameCardFwVersion_Since400NUP or greater gamecards.
+    HashFileSystemPartitionType_Logo   = 3,
     HashFileSystemPartitionType_Normal = 4,
     HashFileSystemPartitionType_Secure = 5,
-    HashFileSystemPartitionType_Count  = 6  ///< Total values supported by this enum.
+    HashFileSystemPartitionType_Count  = 6
 } HashFileSystemPartitionType;
 
-/// Internally used by gamecard functions.
-/// Use gamecardGetHashFileSystemContext() to retrieve a Hash FS context.
 typedef struct {
     HashFileSystemPartitionType type;
-    char *name;                         ///< Dynamically allocated partition name.
-    u64 offset;                         ///< Partition offset (relative to the start of gamecard image).
-    u64 size;                           ///< Partition size.
-    u64 header_size;                    ///< Full header size.
-    u8 *header;                         ///< HashFileSystemHeader + (HashFileSystemEntry * entry_count) + Name Table.
+    char *name;
+    u64 offset;
+    u64 size;
+    u64 header_size;
+    u8 *header;
 } HashFileSystemContext;
 
-/// Reads raw partition data using a Hash FS context.
-/// Input offset must be relative to the start of the Hash FS.
 bool hfsReadPartitionData(HashFileSystemContext *ctx, void *out, u64 read_size, u64 offset);
 
-/// Reads data from a previously retrieved HashFileSystemEntry using a Hash FS context.
-/// Input offset must be relative to the start of the Hash FS entry.
 bool hfsReadEntryData(HashFileSystemContext *ctx, const HashFileSystemEntry *fs_entry, void *out, u64 read_size, u64 offset);
 
-/// Retrieves a Hash FS entry index by its name.
 bool hfsGetEntryIndexByName(const HashFileSystemContext *ctx, const char *name, u32 *out_idx);
 
-/// Calculates the extracted Hash FS size.
-/// If the target partition is empty, 'out_size' will be set to zero and true will be returned.
 bool hfsGetTotalDataSize(const HashFileSystemContext *ctx, u64 *out_size);
 
-/// Takes a HashFileSystemPartitionType value. Returns a pointer to a string that represents the partition name that matches the provided Hash FS partition type.
-/// Returns NULL if the provided value is out of range.
 const char *hfsGetPartitionNameString(HashFileSystemPartitionType hfs_partition_type);
-
-/// Miscellaneous functions.
 
 NX_INLINE void hfsFreeContext(HashFileSystemContext *ctx)
 {
@@ -150,4 +137,4 @@ NX_INLINE const HashFileSystemEntry *hfsGetEntryByName(const HashFileSystemConte
 }
 #endif
 
-#endif /* __HFS_H__ */
+#endif

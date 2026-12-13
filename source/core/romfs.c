@@ -22,11 +22,7 @@
 #include <core/nxdt_utils.h>
 #include <core/romfs.h>
 
-/* Helper macros. */
-
 #define ROMFS_ENTRY_OFFSET(entry, table) (u32)((uintptr_t)entry - (uintptr_t)table)
-
-/* Function prototypes. */
 
 static const RomFileSystemDirectoryEntry *romfsGetChildDirectoryEntryByName(const RomFileSystemContext *ctx, const RomFileSystemDirectoryEntry *dir_entry, const char *name);
 static const RomFileSystemFileEntry *romfsGetChildFileEntryByName(const RomFileSystemContext *ctx, const RomFileSystemDirectoryEntry *dir_entry, const char *name);
@@ -40,7 +36,6 @@ bool romfsInitializeContext(RomFileSystemContext *out, NcaFsSectionContext *base
     NcaContext *base_nca_ctx = NULL, *patch_nca_ctx = NULL;
     bool dump_fs_header = false, success = false;
 
-    /* Check if the base RomFS is missing (e.g. Fortnite, World of Tanks Blitz, etc.). */
     bool missing_base_romfs = (!base_nca_fs_ctx || !base_nca_fs_ctx->enabled || (base_nca_fs_ctx->section_type != NcaFsSectionType_RomFs && \
                                base_nca_fs_ctx->section_type != NcaFsSectionType_Nca0RomFs));
 
@@ -57,13 +52,11 @@ bool romfsInitializeContext(RomFileSystemContext *out, NcaFsSectionContext *base
         return false;
     }
 
-    /* Free output context beforehand. */
     romfsFreeContext(out);
 
     NcaStorageContext *base_storage_ctx = &(out->storage_ctx[0]), *patch_storage_ctx = &(out->storage_ctx[1]);
     bool is_nca0_romfs = (base_nca_fs_ctx && base_nca_fs_ctx->section_type == NcaFsSectionType_Nca0RomFs);
 
-    /* Initialize base NCA storage context. */
     if (!missing_base_romfs && !ncaStorageInitializeContext(base_storage_ctx, base_nca_fs_ctx, NULL))
     {
         LOG_MSG_ERROR("Failed to initialize base NCA storage context!");
@@ -72,30 +65,25 @@ bool romfsInitializeContext(RomFileSystemContext *out, NcaFsSectionContext *base
 
     if (patch_nca_fs_ctx)
     {
-        /* Initialize base NCA storage context. */
         if (!ncaStorageInitializeContext(patch_storage_ctx, patch_nca_fs_ctx, missing_base_romfs ? NULL : base_storage_ctx))
         {
             LOG_MSG_ERROR("Failed to initialize patch NCA storage context!");
             goto end;
         }
 
-        /* Set default NCA FS storage context. */
         out->is_patch = true;
         out->default_storage_ctx = patch_storage_ctx;
     } else {
-        /* Set default NCA FS storage context. */
         out->is_patch = false;
         out->default_storage_ctx = base_storage_ctx;
     }
 
-    /* Get RomFS offset and size. */
     if (!ncaStorageGetHashTargetExtents(out->default_storage_ctx, &(out->offset), &(out->size)))
     {
         LOG_MSG_ERROR("Failed to get target hash layer extents!");
         goto end;
     }
 
-    /* Read RomFS header. */
     if (!ncaStorageRead(out->default_storage_ctx, &(out->header), sizeof(RomFileSystemHeader), out->offset))
     {
         LOG_MSG_ERROR("Failed to read RomFS header!");
@@ -109,7 +97,6 @@ bool romfsInitializeContext(RomFileSystemContext *out, NcaFsSectionContext *base
         goto end;
     }
 
-    /* Read directory bucket. */
     dir_bucket_offset = (is_nca0_romfs ? (u64)out->header.old_format.directory_bucket_offset : out->header.cur_format.directory_bucket_offset);
     out->dir_bucket_size = (is_nca0_romfs ? (u64)out->header.old_format.directory_bucket_size : out->header.cur_format.directory_bucket_size);
 
@@ -133,7 +120,6 @@ bool romfsInitializeContext(RomFileSystemContext *out, NcaFsSectionContext *base
         goto end;
     }
 
-    /* Read directory entries table. */
     dir_table_offset = (is_nca0_romfs ? (u64)out->header.old_format.directory_entry_offset : out->header.cur_format.directory_entry_offset);
     out->dir_table_size = (is_nca0_romfs ? (u64)out->header.old_format.directory_entry_size : out->header.cur_format.directory_entry_size);
 
@@ -157,7 +143,6 @@ bool romfsInitializeContext(RomFileSystemContext *out, NcaFsSectionContext *base
         goto end;
     }
 
-    /* Read file bucket. */
     file_bucket_offset = (is_nca0_romfs ? (u64)out->header.old_format.file_bucket_offset : out->header.cur_format.file_bucket_offset);
     out->file_bucket_size = (is_nca0_romfs ? (u64)out->header.old_format.file_bucket_size : out->header.cur_format.file_bucket_size);
 
@@ -181,7 +166,6 @@ bool romfsInitializeContext(RomFileSystemContext *out, NcaFsSectionContext *base
         goto end;
     }
 
-    /* Read file entries table. */
     file_table_offset = (is_nca0_romfs ? (u64)out->header.old_format.file_entry_offset : out->header.cur_format.file_entry_offset);
     out->file_table_size = (is_nca0_romfs ? (u64)out->header.old_format.file_entry_size : out->header.cur_format.file_entry_size);
 
@@ -205,7 +189,6 @@ bool romfsInitializeContext(RomFileSystemContext *out, NcaFsSectionContext *base
         goto end;
     }
 
-    /* Get file data body offset. */
     out->body_offset = (is_nca0_romfs ? (u64)out->header.old_format.body_offset : out->header.cur_format.body_offset);
     if (out->body_offset >= out->size)
     {
@@ -214,7 +197,6 @@ bool romfsInitializeContext(RomFileSystemContext *out, NcaFsSectionContext *base
         goto end;
     }
 
-    /* Update flag. */
     success = true;
 
 end:
@@ -236,7 +218,6 @@ bool romfsReadFileSystemData(RomFileSystemContext *ctx, void *out, u64 read_size
         return false;
     }
 
-    /* Read filesystem data. */
     if (!ncaStorageRead(ctx->default_storage_ctx, out, read_size, ctx->offset + offset))
     {
         LOG_MSG_ERROR("Failed to read RomFS data!");
@@ -255,7 +236,6 @@ bool romfsReadFileEntryData(RomFileSystemContext *ctx, const RomFileSystemFileEn
         return false;
     }
 
-    /* Read entry data. */
     if (!romfsReadFileSystemData(ctx, out, read_size, ctx->body_offset + file_entry->offset + offset))
     {
         LOG_MSG_ERROR("Failed to read RomFS file entry data!");
@@ -277,19 +257,16 @@ bool romfsGetTotalDataSize(RomFileSystemContext *ctx, bool only_updated, u64 *ou
     u64 total_size = 0, cur_entry_offset = 0;
     bool success = false;
 
-    /* Loop through all file entries. */
     while(cur_entry_offset < ctx->file_table_size)
     {
         bool updated = false;
 
-        /* Get current file entry. */
         if (!(file_entry = romfsGetFileEntryByOffset(ctx, cur_entry_offset)))
         {
             LOG_MSG_ERROR("Failed to retrieve current file entry! (0x%lX, 0x%lX).", cur_entry_offset, ctx->file_table_size);
             goto end;
         }
 
-        /* Update total data size, taking into account the only_updated flag. */
         if (only_updated && !romfsIsFileEntryUpdated(ctx, file_entry, &updated))
         {
             LOG_MSG_ERROR("Failed to determine if file entry is updated or not! (0x%lX, 0x%lX).", cur_entry_offset, ctx->file_table_size);
@@ -298,11 +275,9 @@ bool romfsGetTotalDataSize(RomFileSystemContext *ctx, bool only_updated, u64 *ou
 
         if (!only_updated || (only_updated && updated)) total_size += file_entry->size;
 
-        /* Get the offset for the next file entry. */
         cur_entry_offset += ALIGN_UP(sizeof(RomFileSystemFileEntry) + file_entry->name_length, ROMFS_TABLE_ENTRY_ALIGNMENT);
     }
 
-    /* Update output values. */
     *out_size = total_size;
     success = true;
 
@@ -318,7 +293,6 @@ bool romfsGetDirectoryDataSize(const RomFileSystemContext *ctx, const RomFileSys
         return false;
     }
 
-    /* Short-circuit: check if we're dealing with an empty directory. */
     if (dir_entry->file_offset == ROMFS_VOID_ENTRY && dir_entry->directory_offset == ROMFS_VOID_ENTRY)
     {
         *out_size = 0;
@@ -330,50 +304,40 @@ bool romfsGetDirectoryDataSize(const RomFileSystemContext *ctx, const RomFileSys
     u64 total_size = 0, cur_entry_offset = 0, child_dir_size = 0;
     bool success = false;
 
-    /* Loop through the child file entries' linked list. */
     cur_entry_offset = dir_entry->file_offset;
     while(cur_entry_offset != ROMFS_VOID_ENTRY)
     {
-        /* Get current file entry. */
         if (!(cur_file_entry = romfsGetFileEntryByOffset(ctx, cur_entry_offset)))
         {
             LOG_MSG_ERROR("Failed to retrieve file entry! (0x%lX, 0x%lX).", cur_entry_offset, ctx->file_table_size);
             goto end;
         }
 
-        /* Update total data size. */
         total_size += cur_file_entry->size;
 
-        /* Update current file entry offset. */
         cur_entry_offset = cur_file_entry->next_offset;
     }
 
-    /* Loop through the child directory entries' linked list. */
     cur_entry_offset = dir_entry->directory_offset;
     while(cur_entry_offset != ROMFS_VOID_ENTRY)
     {
-        /* Get current directory entry. */
         if (!(cur_dir_entry = romfsGetDirectoryEntryByOffset(ctx, cur_entry_offset)))
         {
             LOG_MSG_ERROR("Failed to retrieve directory entry! (0x%lX, 0x%lX).", cur_entry_offset, ctx->dir_table_size);
             goto end;
         }
 
-        /* Calculate directory size. */
         if (!romfsGetDirectoryDataSize(ctx, cur_dir_entry, &child_dir_size))
         {
             LOG_MSG_ERROR("Failed to get size for directory entry! (0x%lX, 0x%lX).", cur_entry_offset, ctx->dir_table_size);
             goto end;
         }
 
-        /* Update total data size. */
         total_size += child_dir_size;
 
-        /* Update current directory entry offset. */
         cur_entry_offset = cur_dir_entry->next_offset;
     }
 
-    /* Update output values. */
     *out_size = total_size;
     success = true;
 
@@ -393,13 +357,10 @@ const RomFileSystemDirectoryEntry *romfsGetDirectoryEntryByPath(const RomFileSys
         return NULL;
     }
 
-    /* Retrieve path length. */
     path_len = strlen(path);
 
-    /* Short-circuit: check if the root directory was requested. */
     if (path_len == 1) return dir_entry;
 
-    /* Duplicate path to avoid problems with strtok_r(). */
     if (!(path_dup = strdup(path)))
     {
         LOG_MSG_ERROR("Unable to duplicate input path! (\"%s\").", path);
@@ -407,7 +368,6 @@ const RomFileSystemDirectoryEntry *romfsGetDirectoryEntryByPath(const RomFileSys
         goto end;
     }
 
-    /* Tokenize duplicated path using path separators. */
     pch = strtok_r(path_dup, "/", &state);
     if (!pch)
     {
@@ -416,17 +376,14 @@ const RomFileSystemDirectoryEntry *romfsGetDirectoryEntryByPath(const RomFileSys
         goto end;
     }
 
-    /* Loop through all path elements. */
     while(pch)
     {
-        /* Get child directory entry using the current token. */
         if (!(dir_entry = romfsGetChildDirectoryEntryByName(ctx, dir_entry, pch)))
         {
             LOG_MSG_ERROR("Failed to retrieve directory entry by name for \"%s\"! (\"%s\").", pch, path);
             break;
         }
 
-        /* Move onto the next token. */
         pch = strtok_r(NULL, "/", &state);
     }
 
@@ -449,42 +406,34 @@ const RomFileSystemFileEntry *romfsGetFileEntryByPath(const RomFileSystemContext
         return NULL;
     }
 
-    /* Retrieve path length. */
     path_len = strlen(path);
 
-    /* Duplicate path. */
     if (!(path_dup = strdup(path)))
     {
         LOG_MSG_ERROR("Unable to duplicate input path! (\"%s\").", path);
         goto end;
     }
 
-    /* Remove any trailing slashes. */
     while(path_dup[path_len - 1] == '/')
     {
         path_dup[path_len - 1] = '\0';
         path_len--;
     }
 
-    /* Safety check. */
     if (!path_len || !(filename = strrchr(path_dup, '/')))
     {
         LOG_MSG_ERROR("Invalid input path! (\"%s\").", path);
         goto end;
     }
 
-    /* Remove leading slash and adjust filename string pointer. */
     *filename++ = '\0';
 
-    /* Retrieve directory entry. */
-    /* If the first character is NULL, then just retrieve the root directory entry. */
     if (!(dir_entry = (*path_dup ? romfsGetDirectoryEntryByPath(ctx, path_dup) : romfsGetDirectoryEntryByOffset(ctx, 0))))
     {
         LOG_MSG_ERROR("Failed to retrieve directory entry for \"%s\"! (\"%s\").", *path_dup ? path_dup : "/", path);
         goto end;
     }
 
-    /* Retrieve file entry. */
     if (!(file_entry = romfsGetChildFileEntryByName(ctx, dir_entry, filename))) LOG_MSG_ERROR("Failed to retrieve file entry by name for \"%s\"! (\"%s\").", filename, path);
 
 end:
@@ -508,14 +457,12 @@ bool romfsGeneratePathFromDirectoryEntry(const RomFileSystemContext *ctx, const 
         return false;
     }
 
-    /* Short-circuit: check if we're dealing with the root directory entry. */
     if (!dir_entry->name_length)
     {
         sprintf(out_path, "/");
         return true;
     }
 
-    /* Allocate memory for our directory entries pointer array. */
     dir_entries = calloc(1, sizeof(RomFileSystemDirectoryEntry*));
     if (!dir_entries)
     {
@@ -523,18 +470,15 @@ bool romfsGeneratePathFromDirectoryEntry(const RomFileSystemContext *ctx, const 
         goto end;
     }
 
-    /* Update stats. */
     path_len = (1 + dir_entry->name_length);
     *dir_entries = (RomFileSystemDirectoryEntry*)dir_entry;
     dir_entries_count++;
 
     while(true)
     {
-        /* Get parent directory offset. Break out of the loop if we reached the root directory. */
         dir_offset = dir_entries[dir_entries_count - 1]->parent_offset;
         if (!dir_offset) break;
 
-        /* Reallocate directory entries pointer array. */
         if (!(tmp_dir_entries = realloc(dir_entries, (dir_entries_count + 1) * sizeof(RomFileSystemDirectoryEntry*))))
         {
             LOG_MSG_ERROR("Unable to reallocate directory entries buffer!");
@@ -544,7 +488,6 @@ bool romfsGeneratePathFromDirectoryEntry(const RomFileSystemContext *ctx, const 
         dir_entries = tmp_dir_entries;
         tmp_dir_entries = NULL;
 
-        /* Retrieve parent directory entry using the offset we got earlier. */
         RomFileSystemDirectoryEntry **cur_dir_entry = &(dir_entries[dir_entries_count]);
         if (!(*cur_dir_entry = (RomFileSystemDirectoryEntry*)romfsGetDirectoryEntryByOffset(ctx, dir_offset)) || !(*cur_dir_entry)->name_length)
         {
@@ -552,44 +495,36 @@ bool romfsGeneratePathFromDirectoryEntry(const RomFileSystemContext *ctx, const 
             goto end;
         }
 
-        /* Update stats. */
         path_len += (1 + (*cur_dir_entry)->name_length);
         dir_entries_count++;
     }
 
-    /* Make sure the output buffer is big enough to hold the full path + NULL terminator. */
     if (path_len >= out_path_size)
     {
         LOG_MSG_ERROR("Output path length exceeds output buffer size! (%lu >= %lu).", path_len, out_path_size);
         goto end;
     }
 
-    /* Generate output path, looping through our directory entries pointer array in reverse order. */
     *out_path = '\0';
     path_len = 0;
 
     for(u32 i = dir_entries_count; i > 0; i--)
     {
-        /* Get current directory entry. */
         RomFileSystemDirectoryEntry *cur_dir_entry = dir_entries[i - 1];
 
-        /* Concatenate path separator and current directory name to the output buffer. */
         strcat(out_path, "/");
         strncat(out_path, cur_dir_entry->name, cur_dir_entry->name_length);
         path_len++;
 
         if (illegal_char_replace_type)
         {
-            /* Replace illegal characters within this directory name, then update the full path length. */
             utilsReplaceIllegalCharacters(out_path + path_len, illegal_char_replace_type == RomFileSystemPathIllegalCharReplaceType_KeepAsciiCharsOnly);
             path_len += strlen(out_path + path_len);
         } else {
-            /* Update full path length. */
             path_len += cur_dir_entry->name_length;
         }
     }
 
-    /* Update return value. */
     success = true;
 
 end:
@@ -611,14 +546,12 @@ bool romfsGeneratePathFromFileEntry(const RomFileSystemContext *ctx, const RomFi
         return false;
     }
 
-    /* Retrieve full RomFS path up to the file entry name. */
     if (!romfsGeneratePathFromDirectoryEntry(ctx, dir_entry, out_path, out_path_size, illegal_char_replace_type))
     {
         LOG_MSG_ERROR("Failed to retrieve RomFS directory path!");
         goto end;
     }
 
-    /* Make sure the output buffer is big enough to hold the full path + NULL terminator. */
     path_len = strlen(out_path);
     if ((path_len + 1 + file_entry->name_length) >= out_path_size)
     {
@@ -626,20 +559,16 @@ bool romfsGeneratePathFromFileEntry(const RomFileSystemContext *ctx, const RomFi
         goto end;
     }
 
-    /* Concatenate path separator if our parent directory isn't the root directory. */
     if (file_entry->parent_offset)
     {
         strcat(out_path, "/");
         path_len++;
     }
 
-    /* Concatenate file entry name. */
     strncat(out_path, file_entry->name, file_entry->name_length);
 
-    /* Replace illegal characters within the file name, if needed. */
     if (illegal_char_replace_type) utilsReplaceIllegalCharacters(out_path + path_len, illegal_char_replace_type == RomFileSystemPathIllegalCharReplaceType_KeepAsciiCharsOnly);
 
-    /* Update return value. */
     success = true;
 
 end:
@@ -658,21 +587,18 @@ bool romfsIsFileEntryUpdated(RomFileSystemContext *ctx, const RomFileSystemFileE
     u64 file_offset = (ctx->offset + ctx->body_offset + file_entry->offset);
     bool success = false;
 
-    /* Short-circuit: check if we're dealing with a Patch RomFS with a missing base RomFS. */
     if (!ncaStorageIsValidContext(&(ctx->storage_ctx[0])))
     {
         *out = success = true;
         goto end;
     }
 
-    /* Check if any sections from this block belong to the Patch storage. */
     if (!ncaStorageIsBlockWithinPatchStorageRange(ctx->default_storage_ctx, file_offset, file_entry->size, out))
     {
         LOG_MSG_ERROR("Failed to determine if file entry is within Patch storage range!");
         goto end;
     }
 
-    /* Update return value. */
     success = true;
 
 end:
@@ -722,31 +648,20 @@ static const RomFileSystemDirectoryEntry *romfsGetChildDirectoryEntryByName(cons
         return NULL;
     }
 
-    /* Calculate hash for the child directory entry. */
     parent_offset = ROMFS_ENTRY_OFFSET(dir_entry, ctx->dir_table);
     hash = romfsCalculateEntryHash(ctx, parent_offset, name, name_len, false);
 
-    //LOG_MSG_DEBUG("parent_offset: 0x%X, parent_name: \"%.*s\", name: \"%s\", hash: 0x%X", parent_offset, (int)dir_entry->name_length, dir_entry->name, name, hash);
-
-    /* Perform lookup using the directory bucket. */
     dir_offset = ctx->dir_bucket[hash];
     while(dir_offset != ROMFS_VOID_ENTRY)
     {
-        /* Get current directory entry. */
         if (!(child_dir_entry = romfsGetDirectoryEntryByOffset(ctx, dir_offset)))
         {
             LOG_MSG_ERROR("Failed to retrieve directory entry! (0x%X, 0x%lX).", dir_offset, ctx->dir_table_size);
             break;
         }
 
-        //LOG_MSG_DEBUG("offset: 0x%X, parent: 0x%X, name: \"%.*s\"", dir_offset, child_dir_entry->parent_offset, (int)child_dir_entry->name_length, child_dir_entry->name);
-
-        /* Check if we found the right child directory entry. */
-        /* strncmp() is used here instead of strcmp() because names stored in RomFS sections are not always NULL terminated. */
-        /* If the name ends at a 4-byte boundary, the next entry starts immediately. */
         if (child_dir_entry->parent_offset == parent_offset && child_dir_entry->name_length == name_len && !strncmp(child_dir_entry->name, name, name_len)) return child_dir_entry;
 
-        /* Update current directory entry offset. */
         dir_offset = child_dir_entry->bucket_offset;
     }
 
@@ -765,31 +680,20 @@ static const RomFileSystemFileEntry *romfsGetChildFileEntryByName(const RomFileS
         return NULL;
     }
 
-    /* Calculate hash for the child file entry. */
     parent_offset = ROMFS_ENTRY_OFFSET(dir_entry, ctx->dir_table);
     hash = romfsCalculateEntryHash(ctx, parent_offset, name, name_len, true);
 
-    //LOG_MSG_DEBUG("parent_offset: 0x%X, parent_name: \"%.*s\", name: \"%s\", hash: 0x%X", parent_offset, (int)dir_entry->name_length, dir_entry->name, name, hash);
-
-    /* Perform lookup using the file bucket. */
     file_offset = ctx->file_bucket[hash];
     while(file_offset != ROMFS_VOID_ENTRY)
     {
-        /* Get current file entry. */
         if (!(child_file_entry = romfsGetFileEntryByOffset(ctx, file_offset)))
         {
             LOG_MSG_ERROR("Failed to retrieve file entry! (0x%X, 0x%lX).", file_offset, ctx->file_table_size);
             break;
         }
 
-        //LOG_MSG_DEBUG("offset: 0x%X, parent: 0x%X, name: \"%.*s\"", file_offset, child_file_entry->parent_offset, (int)child_file_entry->name_length, child_file_entry->name);
-
-        /* Check if we found the right child file entry. */
-        /* strncmp() is used here instead of strcmp() because names stored in RomFS sections are not always NULL terminated. */
-        /* If the name ends at a 4-byte boundary, the next entry starts immediately. */
         if (child_file_entry->parent_offset == parent_offset && child_file_entry->name_length == name_len && !strncmp(child_file_entry->name, name, name_len)) return child_file_entry;
 
-        /* Update current file entry offset. */
         file_offset = child_file_entry->bucket_offset;
     }
 

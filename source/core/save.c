@@ -1229,7 +1229,6 @@ bool save_process(save_ctx_t *ctx)
     int res = 0;
     bool success = false;
 
-    /* Try to parse Header A. */
     rewind(ctx->file);
 
     read_bytes = fread(&(ctx->header), 1, sizeof(ctx->header), ctx->file);
@@ -1241,7 +1240,6 @@ bool save_process(save_ctx_t *ctx)
 
     if (!save_process_header(ctx) || ctx->header_hash_validity == VALIDITY_INVALID)
     {
-        /* Try to parse Header B. */
         res = fseek(ctx->file, 0x4000, SEEK_SET);
         if (res || ftell(ctx->file) != 0x4000)
         {
@@ -1268,7 +1266,6 @@ bool save_process(save_ctx_t *ctx)
 
     ctx->header_cmac_validity = (!memcmp(cmac, &ctx->header.cmac, 0x10) ? VALIDITY_VALID : VALIDITY_INVALID);
 
-    /* Initialize remap storages. */
     ctx->data_remap_storage.type = STORAGE_BYTES;
     ctx->data_remap_storage.base_storage_offset = ctx->header.layout.file_map_data_offset;
     ctx->data_remap_storage.header = &ctx->header.main_remap_header;
@@ -1301,7 +1298,6 @@ bool save_process(save_ctx_t *ctx)
         ctx->data_remap_storage.map_entries[i].virtual_offset_end = (ctx->data_remap_storage.map_entries[i].virtual_offset + ctx->data_remap_storage.map_entries[i].size);
     }
 
-    /* Initialize data remap storage. */
     ctx->data_remap_storage.segments = save_remap_init_segments(ctx->data_remap_storage.header, ctx->data_remap_storage.map_entries, ctx->data_remap_storage.header->map_entry_count);
     if (!ctx->data_remap_storage.segments)
     {
@@ -1309,7 +1305,6 @@ bool save_process(save_ctx_t *ctx)
         goto end;
     }
 
-    /* Initialize duplex storage. */
     ctx->duplex_layers[0].data_a = ((u8*)&ctx->header + ctx->header.layout.duplex_master_offset_a);
     ctx->duplex_layers[0].data_b = ((u8*)&ctx->header + ctx->header.layout.duplex_master_offset_b);
     memcpy(&ctx->duplex_layers[0].info, &ctx->header.duplex_header.layers[0], sizeof(duplex_info_t));
@@ -1370,7 +1365,6 @@ bool save_process(save_ctx_t *ctx)
 
     memcpy(&ctx->duplex_layers[2].info, &ctx->header.duplex_header.layers[2], sizeof(duplex_info_t));
 
-    /* Initialize hierarchical duplex storage. */
     u8 *bitmap = (ctx->header.layout.duplex_index == 1 ? ctx->duplex_layers[0].data_b : ctx->duplex_layers[0].data_a);
 
     if (!save_duplex_storage_init(&ctx->duplex_storage.layers[0], &ctx->duplex_layers[1], bitmap, ctx->header.layout.duplex_master_size))
@@ -1405,7 +1399,6 @@ bool save_process(save_ctx_t *ctx)
 
     ctx->duplex_storage.data_layer = ctx->duplex_storage.layers[1];
 
-    /* Initialize meta remap storage. */
     ctx->meta_remap_storage.type = STORAGE_DUPLEX;
     ctx->meta_remap_storage.duplex = &ctx->duplex_storage.data_layer;
     ctx->meta_remap_storage.header = &ctx->header.meta_remap_header;
@@ -1445,7 +1438,6 @@ bool save_process(save_ctx_t *ctx)
         goto end;
     }
 
-    /* Initialize journal map. */
     ctx->journal_map_info.map_storage = calloc(1, ctx->header.layout.journal_map_table_size);
     if (!ctx->journal_map_info.map_storage)
     {
@@ -1459,7 +1451,6 @@ bool save_process(save_ctx_t *ctx)
         goto end;
     }
 
-    /* Initialize journal storage. */
     ctx->journal_storage.header = &ctx->header.journal_header;
     ctx->journal_storage.journal_data_offset = ctx->header.layout.journal_data_offset;
     ctx->journal_storage._length = (ctx->journal_storage.header->total_size - ctx->journal_storage.header->journal_size);
@@ -1486,7 +1477,6 @@ bool save_process(save_ctx_t *ctx)
     ctx->journal_storage.block_size = ctx->journal_storage.header->block_size;
     ctx->journal_storage._length = (ctx->journal_storage.header->total_size - ctx->journal_storage.header->journal_size);
 
-    /* Initialize core IVFC storage. */
     for(u32 i = 0; i < 5; i++) ctx->core_data_ivfc_storage.levels[i].save_ctx = ctx;
 
     if (!save_ivfc_storage_init(&ctx->core_data_ivfc_storage, ctx->header.layout.ivfc_master_hash_offset_a, &ctx->header.data_ivfc_header))
@@ -1495,7 +1485,6 @@ bool save_process(save_ctx_t *ctx)
         goto end;
     }
 
-    /* Initialize FAT storage. */
     if (ctx->header.layout.version < 0x50000)
     {
         ctx->fat_storage = calloc(1, ctx->header.layout.fat_size);
@@ -1542,7 +1531,6 @@ bool save_process(save_ctx_t *ctx)
         }
     }
 
-    /* Initialize core save filesystem. */
     ctx->save_filesystem_core.base_storage = &ctx->core_data_ivfc_storage;
     if (!save_filesystem_init(&ctx->save_filesystem_core, ctx->fat_storage, &ctx->header.save_header, &ctx->header.fat_header))
     {

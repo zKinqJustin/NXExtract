@@ -28,12 +28,10 @@
 
 #define NS_APPLICATION_RECORD_BLOCK_SIZE    1024
 
-#define TITLE_STORAGE_COUNT                 4                                       /* GameCard, BuiltInSystem, BuiltInUser, SdCard. */
+#define TITLE_STORAGE_COUNT                 4
 #define TITLE_STORAGE_INDEX(storage_id)     ((storage_id) - NcmStorageId_GameCard)
 
 #define NCM_CMT_APP_OFFSET                  0x7A
-
-/* Type definitions. */
 
 typedef struct {
     u64 title_id;
@@ -41,7 +39,7 @@ typedef struct {
 } TitleSystemEntry;
 
 typedef struct {
-    u8 storage_id;                  ///< NcmStorageId.
+    u8 storage_id;
     NcmContentMetaDatabase ncm_db;
     NcmContentStorage ncm_storage;
     TitleInfo **titles;
@@ -53,8 +51,6 @@ typedef struct {
     ContentMetaContext cnmt_ctx;
     NcmContentMetaKey meta_key;
 } TitleGameCardContentMetaContext;
-
-/* Global variables. */
 
 static Mutex g_titleMutex = 0;
 
@@ -130,16 +126,13 @@ static const char *g_filenameTypeStrings[] = {
     [NcmContentMetaType_DataPatch - NCM_CMT_APP_OFFSET]    = "DLCUPD"
 };
 
-/* Info retrieved from https://switchbrew.org/wiki/Title_list. */
 static const TitleSystemEntry g_systemTitles[] = {
-    /* System modules. */
-    /* Meta + Program NCAs. */
-    { 0x0100000000000000, "fs" },                               ///< Unused, bundled with kernel.
-    { 0x0100000000000001, "ldr" },                              ///< Unused, bundled with kernel.
-    { 0x0100000000000002, "ncm" },                              ///< Unused, bundled with kernel.
-    { 0x0100000000000003, "pm" },                               ///< Unused, bundled with kernel.
-    { 0x0100000000000004, "sm" },                               ///< Unused, bundled with kernel.
-    { 0x0100000000000005, "boot" },                             ///< Unused, bundled with kernel.
+    { 0x0100000000000000, "fs" },
+    { 0x0100000000000001, "ldr" },
+    { 0x0100000000000002, "ncm" },
+    { 0x0100000000000003, "pm" },
+    { 0x0100000000000004, "sm" },
+    { 0x0100000000000005, "boot" },
     { 0x0100000000000006, "usb" },
     { 0x0100000000000007, "htc" },
     { 0x0100000000000008, "boot2" },
@@ -174,7 +167,7 @@ static const TitleSystemEntry g_systemTitles[] = {
     { 0x0100000000000025, "nim" },
     { 0x0100000000000026, "cec" },
     { 0x0100000000000027, "tspm" },
-    { 0x0100000000000028, "spl" },                              ///< Unused, bundled with kernel.
+    { 0x0100000000000028, "spl" },
     { 0x0100000000000029, "lbl" },
     { 0x010000000000002A, "btm" },
     { 0x010000000000002B, "erpt" },
@@ -201,24 +194,22 @@ static const TitleSystemEntry g_systemTitles[] = {
     { 0x0100000000000040, "nd" },
     { 0x0100000000000041, "ngct" },
     { 0x0100000000000042, "pgl" },
-    { 0x0100000000000043, "sysmod_unknown_00" },                ///< Placeholder.
-    { 0x0100000000000044, "sysmod_unknown_01" },                ///< Placeholder.
+    { 0x0100000000000043, "sysmod_unknown_00" },
+    { 0x0100000000000044, "sysmod_unknown_01" },
     { 0x0100000000000045, "omm" },
     { 0x0100000000000046, "eth" },
-    { 0x0100000000000047, "sysmod_unknown_02" },                ///< Placeholder.
-    { 0x0100000000000048, "sysmod_unknown_03" },                ///< Placeholder.
-    { 0x0100000000000049, "sysmod_unknown_04" },                ///< Placeholder.
-    { 0x010000000000004A, "sysmod_unknown_05" },                ///< Placeholder.
-    { 0x010000000000004B, "sysmod_unknown_06" },                ///< Placeholder.
+    { 0x0100000000000047, "sysmod_unknown_02" },
+    { 0x0100000000000048, "sysmod_unknown_03" },
+    { 0x0100000000000049, "sysmod_unknown_04" },
+    { 0x010000000000004A, "sysmod_unknown_05" },
+    { 0x010000000000004B, "sysmod_unknown_06" },
     { 0x010000000000004C, "netTc" },
-    { 0x010000000000004D, "sysmod_unknown_07" },                ///< Placeholder.
-    { 0x010000000000004E, "sysmod_unknown_08" },                ///< Placeholder.
-    { 0x010000000000004F, "sysmod_unknown_09" },                ///< Placeholder.
+    { 0x010000000000004D, "sysmod_unknown_07" },
+    { 0x010000000000004E, "sysmod_unknown_08" },
+    { 0x010000000000004F, "sysmod_unknown_09" },
     { 0x0100000000000050, "ngc" },
     { 0x0100000000000051, "dmgr" },
 
-    /* System data archives. */
-    /* Meta + Data NCAs. */
     { 0x0100000000000800, "CertStore" },
     { 0x0100000000000801, "ErrorMessage" },
     { 0x0100000000000802, "MiiModel" },
@@ -264,11 +255,9 @@ static const TitleSystemEntry g_systemTitles[] = {
     { 0x0100000000000831, "PlatformConfigAula" },
     { 0x0100000000000832, "CradleFirmware" },
     { 0x0100000000000835, "ErrorMessageUtf8" },
-    { 0x0100000000000859, "sysdata_unknown_00" },               ///< Placeholder.
-    { 0x010000000000085C, "sysdata_unknown_01" },               ///< Placeholder.
+    { 0x0100000000000859, "sysdata_unknown_00" },
+    { 0x010000000000085C, "sysdata_unknown_01" },
 
-    /* System applets. */
-    /* Meta + Program NCAs. */
     { 0x0100000000001000, "qlaunch" },
     { 0x0100000000001001, "auth" },
     { 0x0100000000001002, "cabinet" },
@@ -291,46 +280,45 @@ static const TitleSystemEntry g_systemTitles[] = {
     { 0x0100000000001013, "myPage" },
     { 0x0100000000001014, "PlayReport" },
     { 0x0100000000001015, "maintenance" },
-    { 0x0100000000001016, "application_install" },              ///< Placeholder.
-    { 0x0100000000001017, "nn.am.SystemReportTask" },           ///< Placeholder.
-    { 0x0100000000001018, "systemupdate_dl_throughput" },       ///< Placeholder.
-    { 0x0100000000001019, "volume_update"},                     ///< Placeholder.
+    { 0x0100000000001016, "application_install" },
+    { 0x0100000000001017, "nn.am.SystemReportTask" },
+    { 0x0100000000001018, "systemupdate_dl_throughput" },
+    { 0x0100000000001019, "volume_update"},
     { 0x010000000000101A, "gift" },
     { 0x010000000000101B, "DummyECApplet" },
     { 0x010000000000101C, "userMigration" },
     { 0x010000000000101D, "EncounterSys" },
-    { 0x010000000000101E, "sysapplet_unknown_00" },             ///< Placeholder.
-    { 0x010000000000101F, "sysapplet_unknown_01" },             ///< Placeholder.
+    { 0x010000000000101E, "sysapplet_unknown_00" },
+    { 0x010000000000101F, "sysapplet_unknown_01" },
     { 0x0100000000001020, "story" },
-    { 0x0100000000001021, "systemupdate_pass" },                ///< Placeholder.
-    { 0x0100000000001023, "statistics" },                       ///< Placeholder.
-    { 0x0100000000001024, "syslog" },                           ///< Placeholder.
-    { 0x0100000000001025, "sysapplet_unknown_02" },             ///< Placeholder.
-    { 0x0100000000001026, "sysapplet_unknown_03" },             ///< Placeholder.
-    { 0x0100000000001027, "sysapplet_unknown_04" },             ///< Placeholder.
-    { 0x0100000000001028, "sysapplet_unknown_05" },             ///< Placeholder.
-    { 0x0100000000001029, "request_count" },                    ///< Placeholder.
-    { 0x010000000000102A, "sysapplet_unknown_06" },             ///< Placeholder.
-    { 0x010000000000102B, "sysapplet_unknown_07" },             ///< Placeholder.
-    { 0x010000000000102C, "sysapplet_unknown_08" },             ///< Placeholder.
-    { 0x010000000000102E, "blacklist" },                        ///< Placeholder.
-    { 0x010000000000102F, "content_delivery" },                 ///< Placeholder.
-    { 0x0100000000001030, "npns_create_token" },                ///< Placeholder.
-    { 0x0100000000001031, "sysapplet_unknown_09" },             ///< Placeholder.
-    { 0x0100000000001032, "sysapplet_unknown_0a" },             ///< Placeholder.
-    { 0x0100000000001033, "promotion" },                        ///< Placeholder.
-    { 0x0100000000001034, "sysapplet_unknown_0b" },             ///< Placeholder.
-    { 0x0100000000001037, "sysapplet_unknown_0c" },             ///< Placeholder.
+    { 0x0100000000001021, "systemupdate_pass" },
+    { 0x0100000000001023, "statistics" },
+    { 0x0100000000001024, "syslog" },
+    { 0x0100000000001025, "sysapplet_unknown_02" },
+    { 0x0100000000001026, "sysapplet_unknown_03" },
+    { 0x0100000000001027, "sysapplet_unknown_04" },
+    { 0x0100000000001028, "sysapplet_unknown_05" },
+    { 0x0100000000001029, "request_count" },
+    { 0x010000000000102A, "sysapplet_unknown_06" },
+    { 0x010000000000102B, "sysapplet_unknown_07" },
+    { 0x010000000000102C, "sysapplet_unknown_08" },
+    { 0x010000000000102E, "blacklist" },
+    { 0x010000000000102F, "content_delivery" },
+    { 0x0100000000001030, "npns_create_token" },
+    { 0x0100000000001031, "sysapplet_unknown_09" },
+    { 0x0100000000001032, "sysapplet_unknown_0a" },
+    { 0x0100000000001033, "promotion" },
+    { 0x0100000000001034, "sysapplet_unknown_0b" },
+    { 0x0100000000001037, "sysapplet_unknown_0c" },
     { 0x0100000000001038, "sample" },
-    { 0x010000000000103C, "mnpp" },                             ///< Placeholder.
-    { 0x010000000000103D, "bsdsocket_setting" },                ///< Placeholder.
-    { 0x010000000000103E, "ntf_mission_completed" },            ///< Placeholder.
+    { 0x010000000000103C, "mnpp" },
+    { 0x010000000000103D, "bsdsocket_setting" },
+    { 0x010000000000103E, "ntf_mission_completed" },
     { 0x0100000000001042, "systemWeb" },
     { 0x0100000000001043, "openWeb" },
     { 0x0100000000001048, "splay" },
-    { 0x0100000000001FFF, "EndOceanProgramId" },                ///< Placeholder.
+    { 0x0100000000001FFF, "EndOceanProgramId" },
 
-    /* Development system applets. */
     { 0x0100000000002000, "A2BoardFunction" },
     { 0x0100000000002001, "A3Wireless" },
     { 0x0100000000002002, "C1LcdAndKey" },
@@ -424,21 +412,19 @@ static const TitleSystemEntry g_systemTitles[] = {
     { 0x0100000000002133, "CalDumper" },
     { 0x0100000000002134, "AnalogStickEvaluationTool" },
     { 0x010000000000216A, "ButtonTest" },
-    { 0x010000000000216D, "ExhibitionSaveDataSnapshot" },       ///< Placeholder.
+    { 0x010000000000216D, "ExhibitionSaveDataSnapshot" },
     { 0x010000000000216E, "HandlingA" },
-    { 0x0100000000002178, "SecureStartupSettings" },            ///< Placeholder.
+    { 0x0100000000002178, "SecureStartupSettings" },
     { 0x010000000000217A, "WirelessInterference" },
     { 0x010000000000217D, "CradleFirmwareUpdater" },
-    { 0x0100000000002184, "HttpInstallSettings" },              ///< Placeholder.
-    { 0x0100000000002187, "ExhibitionMovieAssetData" },         ///< Placeholder.
-    { 0x0100000000002191, "ExhibitionPlayData" },               ///< Placeholder.
+    { 0x0100000000002184, "HttpInstallSettings" },
+    { 0x0100000000002187, "ExhibitionMovieAssetData" },
+    { 0x0100000000002191, "ExhibitionPlayData" },
 
-    /* Debug system modules. */
     { 0x0100000000003002, "DummyProcess" },
     { 0x0100000000003003, "DebugMonitor0" },
     { 0x0100000000003004, "SystemHelloWorld" },
 
-    /* Development system modules. */
     { 0x010000000000B120, "nvdbgsvc" },
     { 0x010000000000B123, "acc:CORNX" },
     { 0x010000000000B14A, "manu" },
@@ -451,38 +437,35 @@ static const TitleSystemEntry g_systemTitles[] = {
     { 0x010000000000B23D, "dt0" },
     { 0x010000000000B240, "htc" },
 
-    /* Bdk system modules. */
     { 0x010000000000C600, "BdkSample01" },
     { 0x010000000000C601, "BdkSample02" },
     { 0x010000000000C602, "BdkSample03" },
     { 0x010000000000C603, "BdkSample04" },
 
-    /* New development system modules. */
     { 0x010000000000D609, "dmnt.gen2" },
-    { 0x010000000000D60A, "dev_sysmod_unknown_00" },            ///< Placeholder.
-    { 0x010000000000D60B, "dev_sysmod_unknown_01" },            ///< Placeholder.
-    { 0x010000000000D60C, "dev_sysmod_unknown_02" },            ///< Placeholder.
-    { 0x010000000000D60D, "dev_sysmod_unknown_03" },            ///< Placeholder.
-    { 0x010000000000D60E, "dev_sysmod_unknown_04" },            ///< Placeholder.
-    { 0x010000000000D610, "dev_sysmod_unknown_05" },            ///< Placeholder.
-    { 0x010000000000D611, "dev_sysmod_unknown_06" },            ///< Placeholder.
-    { 0x010000000000D612, "dev_sysmod_unknown_07" },            ///< Placeholder.
-    { 0x010000000000D613, "dev_sysmod_unknown_08" },            ///< Placeholder.
-    { 0x010000000000D614, "dev_sysmod_unknown_09" },            ///< Placeholder.
-    { 0x010000000000D615, "dev_sysmod_unknown_0a" },            ///< Placeholder.
-    { 0x010000000000D616, "dev_sysmod_unknown_0b" },            ///< Placeholder.
-    { 0x010000000000D617, "dev_sysmod_unknown_0c" },            ///< Placeholder.
-    { 0x010000000000D619, "dev_sysmod_unknown_0d" },            ///< Placeholder.
-    { 0x010000000000D621, "dev_sysmod_unknown_0e" },            ///< Placeholder.
+    { 0x010000000000D60A, "dev_sysmod_unknown_00" },
+    { 0x010000000000D60B, "dev_sysmod_unknown_01" },
+    { 0x010000000000D60C, "dev_sysmod_unknown_02" },
+    { 0x010000000000D60D, "dev_sysmod_unknown_03" },
+    { 0x010000000000D60E, "dev_sysmod_unknown_04" },
+    { 0x010000000000D610, "dev_sysmod_unknown_05" },
+    { 0x010000000000D611, "dev_sysmod_unknown_06" },
+    { 0x010000000000D612, "dev_sysmod_unknown_07" },
+    { 0x010000000000D613, "dev_sysmod_unknown_08" },
+    { 0x010000000000D614, "dev_sysmod_unknown_09" },
+    { 0x010000000000D615, "dev_sysmod_unknown_0a" },
+    { 0x010000000000D616, "dev_sysmod_unknown_0b" },
+    { 0x010000000000D617, "dev_sysmod_unknown_0c" },
+    { 0x010000000000D619, "dev_sysmod_unknown_0d" },
+    { 0x010000000000D621, "dev_sysmod_unknown_0e" },
     { 0x010000000000D623, "DevServer" },
     { 0x010000000000D62F, "WlanControlDaemon" },
-    { 0x010000000000D633, "dev_sysmod_unknown_0f" },            ///< Placeholder.
+    { 0x010000000000D633, "dev_sysmod_unknown_0f" },
     { 0x010000000000D640, "htcnet" },
     { 0x010000000000D65A, "netTcDev" },
-    { 0x010000000000D65B, "dev_sysmod_unknown_10" },            ///< Placeholder.
-    { 0x010000000000D65C, "dev_sysmod_unknown_11" },            ///< Placeholder.
+    { 0x010000000000D65B, "dev_sysmod_unknown_10" },
+    { 0x010000000000D65C, "dev_sysmod_unknown_11" },
 
-    /* System applications. */
     { 0x01008BB00013C000, "flog" },
     { 0x0100069000078000, "RetailInteractiveDisplayMenu" },
     { 0x010000B003486000, "AudioUsbMicDebugTool" },
@@ -506,10 +489,9 @@ static const TitleSystemEntry g_systemTitles[] = {
     { 0x010086000E49C000, "EncounterUsrDummy" },
     { 0x0100810002D5A000, "ShopMonitaringTool" },
     { 0x010023D002B98000, "DeltaStress" },
-    { 0x010099F00D810000, "sysapp_unknown_00" },                ///< Placeholder.
-    { 0x0100E6C01163C000, "sysapp_unknown_01" },                ///< Placeholder.
+    { 0x010099F00D810000, "sysapp_unknown_00" },
+    { 0x0100E6C01163C000, "sysapp_unknown_01" },
 
-    /* Pre-release system applets. */
     { 0x1000000000000001, "SystemInitializer" },
     { 0x1000000000000004, "CalWriter" },
     { 0x1000000000000005, "DevMenuCommand" },
@@ -519,7 +501,6 @@ static const TitleSystemEntry g_systemTitles[] = {
     { 0x100000000000000C, "SystemUpdater" },
     { 0x100000000000000E, "ControllerFirmwareUpdater" },
 
-    /* Pre-release system modules. */
     { 0x1000000000000201, "usb" },
     { 0x1000000000000202, "tma" },
     { 0x1000000000000203, "boot2" },
@@ -555,8 +536,6 @@ static const TitleSystemEntry g_systemTitles[] = {
 };
 
 static const u32 g_systemTitlesCount = MAX_ELEMENTS(g_systemTitles);
-
-/* Function prototypes. */
 
 NX_INLINE void titleFreeApplicationMetadata(void);
 static bool titleReallocateApplicationMetadata(u32 extra_app_count, bool is_system, bool free_entries);
@@ -652,15 +631,10 @@ bool titleInitialize(void)
         ret = g_titleInterfaceInit;
         if (ret) break;
 
-        /* Initialize the title cache subinterface. */
         nxtcInitialize();
 
-        /* Prefer manual control data retrieval from Control NCAs over ns under HOS 20.0.0+. */
-        /* ns is just too slow for our needs nowadays. */
         g_useNsControlData = hosversionBefore(20, 0, 0);
 
-        /* Allocate memory for the ns application control data. */
-        /* This will be used each time we need to retrieve the metadata from an application. */
         g_nsAppControlData = calloc(1, sizeof(NsApplicationControlData));
         if (!g_nsAppControlData)
         {
@@ -668,40 +642,30 @@ bool titleInitialize(void)
             break;
         }
 
-        /* Generate application metadata entries from hardcoded system titles, since we can't retrieve their names via ns. */
         if (!titleGenerateMetadataEntriesFromSystemTitles())
         {
             LOG_MSG_ERROR("Failed to generate application metadata from hardcoded system titles!");
             break;
         }
 
-        /* Generate application metadata entries from ns records if we're not running under HOS 20.0.0+. */
-        /* Theoretically speaking, we should only need to do this once. */
-        /* However, if any new gamecard is inserted while the application is running, we *will* have to retrieve the metadata from its application(s). */
         if (g_useNsControlData && !titleGenerateMetadataEntriesFromNsRecords())
         {
             LOG_MSG_ERROR("Failed to generate application metadata from ns records!");
             break;
         }
 
-        /* Initialize persistent title storages (BuiltInSystem, BuiltInUser, SdCard). */
-        /* The background gamecard title thread will take care of (de)initializing the gamecard title storage. */
         if (!titleInitializePersistentTitleStorages())
         {
             LOG_MSG_ERROR("Failed to initialize persistent title storages!");
             break;
         }
 
-        /* Generate filtered system application metadata pointer array. */
         titleGenerateFilteredApplicationMetadataPointerArray(true);
 
-        /* Generate filtered user application metadata pointer array. */
         titleGenerateFilteredApplicationMetadataPointerArray(false);
 
-        /* Create user-mode exit event. */
         ueventCreate(&g_titleGameCardInfoThreadExitEvent, true);
 
-        /* Retrieve gamecard status change user event. */
         g_titleGameCardStatusChangeUserEvent = gamecardGetStatusChangeUserEvent();
         if (!g_titleGameCardStatusChangeUserEvent)
         {
@@ -709,10 +673,8 @@ bool titleInitialize(void)
             break;
         }
 
-        /* Create gamecard title info thread. */
         if (!(g_titleGameCardInfoThreadCreated = titleCreateGameCardInfoThread())) break;
 
-        /* Update flags. */
         ret = g_titleInterfaceInit = true;
     }
 
@@ -723,30 +685,24 @@ void titleExit(void)
 {
     SCOPED_LOCK(&g_titleMutex)
     {
-        /* Destroy gamecard detection thread. */
         if (g_titleGameCardInfoThreadCreated)
         {
             titleDestroyGameCardInfoThread();
             g_titleGameCardInfoThreadCreated = false;
         }
 
-        /* Close title storages. */
         titleCloseTitleStorages();
 
-        /* Free orphan title info entries. */
         titleFreeOrphanTitleInfoEntries();
 
-        /* Free application metadata. */
         titleFreeApplicationMetadata();
 
-        /* Free ns application control data. */
         if (g_nsAppControlData)
         {
             free(g_nsAppControlData);
             g_nsAppControlData = NULL;
         }
 
-        /* Close the title cache subinterface. */
         nxtcExit();
 
         g_titleInterfaceInit = false;
@@ -780,7 +736,6 @@ TitleApplicationMetadata **titleGetApplicationMetadataEntries(bool is_system, u3
             break;
         }
 
-        /* Allocate memory for the pointer array. */
         dup_filtered_app_metadata = malloc(filtered_app_metadata_count * sizeof(TitleApplicationMetadata*));
         if (!dup_filtered_app_metadata)
         {
@@ -788,10 +743,8 @@ TitleApplicationMetadata **titleGetApplicationMetadataEntries(bool is_system, u3
             break;
         }
 
-        /* Copy application metadata pointers. */
         memcpy(dup_filtered_app_metadata, filtered_app_metadata, filtered_app_metadata_count * sizeof(TitleApplicationMetadata*));
 
-        /* Update output counter. */
         *out_count = filtered_app_metadata_count;
     }
 
@@ -810,7 +763,6 @@ TitleGameCardApplicationMetadata *titleGetGameCardApplicationMetadataEntries(u32
             break;
         }
 
-        /* Allocate memory for the output array. */
         dup_gc_app_metadata = malloc(g_titleGameCardApplicationMetadataCount * sizeof(TitleGameCardApplicationMetadata));
         if (!dup_gc_app_metadata)
         {
@@ -818,10 +770,8 @@ TitleGameCardApplicationMetadata *titleGetGameCardApplicationMetadataEntries(u32
             break;
         }
 
-        /* Copy array data. */
         memcpy(dup_gc_app_metadata, g_titleGameCardApplicationMetadata, g_titleGameCardApplicationMetadataCount * sizeof(TitleGameCardApplicationMetadata));
 
-        /* Update output counter. */
         *out_count = g_titleGameCardApplicationMetadataCount;
     }
 
@@ -850,10 +800,8 @@ void titleFreeTitleInfo(TitleInfo **info)
     TitleInfo *ptr = NULL, *tmp1 = NULL, *tmp2 = NULL;
     if (!info || !(ptr = *info)) return;
 
-    /* Free content infos. */
     if (ptr->content_infos) free(ptr->content_infos);
 
-    /* Free previous sibling(s). */
     tmp1 = ptr->previous;
     while(tmp1)
     {
@@ -863,7 +811,6 @@ void titleFreeTitleInfo(TitleInfo **info)
         tmp1 = tmp2;
     }
 
-    /* Free next sibling(s). */
     tmp1 = ptr->next;
     while(tmp1)
     {
@@ -894,11 +841,9 @@ bool titleGetUserApplicationData(u64 app_id, TitleUserApplicationData *out)
             break;
         }
 
-        /* Retrieve user application data. */
         TitleUserApplicationData user_app_data = {0};
         if (!_titleGetUserApplicationData(app_id, &user_app_data)) break;
 
-        /* Clear output. */
         titleFreeUserApplicationData(out);
 
 #define TITLE_DUPLICATE_USER_APP_DATA(elem, msg) \
@@ -910,7 +855,6 @@ bool titleGetUserApplicationData(u64 app_id, TitleUserApplicationData *out)
         } \
     }
 
-        /* Duplicate user application data. */
         TITLE_DUPLICATE_USER_APP_DATA(app, "user application");
         TITLE_DUPLICATE_USER_APP_DATA(patch, "patch");
         TITLE_DUPLICATE_USER_APP_DATA(aoc, "add-on content");
@@ -918,11 +862,9 @@ bool titleGetUserApplicationData(u64 app_id, TitleUserApplicationData *out)
 
 #undef TITLE_DUPLICATE_USER_APP_DATA
 
-        /* Update return value. */
         ret = true;
     }
 
-    /* Clear output. */
     if (!ret) titleFreeUserApplicationData(out);
 
     return ret;
@@ -932,16 +874,12 @@ void titleFreeUserApplicationData(TitleUserApplicationData *user_app_data)
 {
     if (!user_app_data) return;
 
-    /* Free user application info. */
     titleFreeTitleInfo(&(user_app_data->app_info));
 
-    /* Free patch info. */
     titleFreeTitleInfo(&(user_app_data->patch_info));
 
-    /* Free add-on content info. */
     titleFreeTitleInfo(&(user_app_data->aoc_info));
 
-    /* Free add-on content patch info. */
     titleFreeTitleInfo(&(user_app_data->aoc_patch_info));
 }
 
@@ -964,21 +902,17 @@ TitleInfo *titleGetAddOnContentBaseOrPatchList(const TitleInfo *title_info)
         u64 lookup_tid = (title_info->meta_key.type == NcmContentMetaType_AddOnContent ? titleGetDataPatchIdByAddOnContentId(ref_tid) : titleGetAddOnContentIdByDataPatchId(ref_tid));
         bool error = false;
 
-        /* Get info for the first add-on content (patch) title matching the lookup title ID. */
         aoc_info = _titleGetTitleInfoEntryFromStorageByTitleId(NcmStorageId_Any, lookup_tid);
         if (!aoc_info) break;
 
-        /* Create our own custom linked list using entries that match our lookup title ID. */
         while(aoc_info)
         {
-            /* Check if this entry's title ID matches our lookup title ID. */
             if (aoc_info->meta_key.id != lookup_tid)
             {
                 aoc_info = aoc_info->next;
                 continue;
             }
 
-            /* Duplicate current entry. */
             tmp = _titleDuplicateTitleInfo(aoc_info);
             if (!tmp)
             {
@@ -987,7 +921,6 @@ TitleInfo *titleGetAddOnContentBaseOrPatchList(const TitleInfo *title_info)
                 break;
             }
 
-            /* Update pointer. */
             if (out)
             {
                 out->next = tmp;
@@ -997,13 +930,11 @@ TitleInfo *titleGetAddOnContentBaseOrPatchList(const TitleInfo *title_info)
 
             tmp = NULL;
 
-            /* Proceed onto the next entry. */
             aoc_info = aoc_info->next;
         }
 
         if (error) break;
 
-        /* Update flag. */
         success = true;
     }
 
@@ -1031,8 +962,6 @@ TitleInfo **titleGetOrphanTitles(u32 *out_count)
             break;
         }
 
-        /* Allocate orphan title info pointer array. */
-        /* titleFreeOrphanTitles() depends on the last NULL element. */
         orphan_info = calloc(g_orphanTitleInfoCount + 1, sizeof(TitleInfo*));
         if (!orphan_info)
         {
@@ -1040,7 +969,6 @@ TitleInfo **titleGetOrphanTitles(u32 *out_count)
             break;
         }
 
-        /* Duplicate orphan title info entries. */
         for(u32 i = 0; i < g_orphanTitleInfoCount; i++)
         {
             orphan_info[i] = titleDuplicateTitleInfoFull(g_orphanTitleInfo[i], NULL, NULL);
@@ -1052,7 +980,6 @@ TitleInfo **titleGetOrphanTitles(u32 *out_count)
             }
         }
 
-        /* Update output counter. */
         if (orphan_info) *out_count = g_orphanTitleInfoCount;
     }
 
@@ -1081,7 +1008,6 @@ bool titleIsGameCardInfoUpdated(void)
 
     SCOPED_TRY_LOCK(&g_titleMutex)
     {
-        /* Check if the gamecard thread detected a gamecard status change. */
         ret = (g_titleInterfaceInit && g_titleGameCardInfoUpdated);
         if (ret) g_titleGameCardInfoUpdated = false;
     }
@@ -1103,14 +1029,12 @@ char *titleGenerateFileName(const TitleInfo *title_info, TitleNamingConvention n
     char title_name[0x300] = {0}, *filename = NULL;
     size_t title_name_len = 0;
 
-    /* Generate filename for this title. */
     if (naming_convention == TitleNamingConvention_Full)
     {
         if (title_info->app_metadata)
         {
             snprintf(title_name, MAX_ELEMENTS(title_name), "%s ", title_info->app_metadata->name);
 
-            /* Retrieve the Display Version string if we're dealing with a Patch. */
             char *version_str = NULL;
             if (title_info->meta_key.type == NcmContentMetaType_Patch && titleGetApplicationControlPropertyParams(title_info, NULL, &version_str, NULL) && version_str)
             {
@@ -1131,7 +1055,6 @@ char *titleGenerateFileName(const TitleInfo *title_info, TitleNamingConvention n
         snprintf(title_name, MAX_ELEMENTS(title_name), "%016lX_v%u_%s", title_info->meta_key.id, title_info->meta_key.version, g_filenameTypeStrings[type_idx]);
     }
 
-    /* Duplicate generated filename. */
     filename = strdup(title_name);
     if (!filename) LOG_MSG_ERROR("Failed to duplicate generated filename!");
 
@@ -1151,7 +1074,6 @@ char *titleGenerateGameCardFileName(TitleNamingConvention naming_convention, Tit
             break;
         }
 
-        /* Duplicate generated filename. */
         filename = strdup(g_titleGameCardFileNames[naming_convention]);
         if (!filename)
         {
@@ -1159,7 +1081,6 @@ char *titleGenerateGameCardFileName(TitleNamingConvention naming_convention, Tit
             break;
         }
 
-        /* Replace illegal characters, if requested. */
         if (illegal_char_replace_type) utilsReplaceIllegalCharacters(filename, illegal_char_replace_type == TitleFileNameIllegalCharReplaceType_KeepAsciiCharsOnly);
     }
 
@@ -1177,7 +1098,6 @@ void titleWipeLocalCache(void)
 {
     SCOPED_LOCK(&g_titleMutex)
     {
-        /* Wipe local title cache. */
         if (g_titleInterfaceInit) nxtcWipeCache();
     }
 }
@@ -1200,7 +1120,6 @@ const char *titleGetNcmContentMetaTypeName(u8 content_meta_type)
 
 NX_INLINE void titleFreeApplicationMetadata(void)
 {
-    /* Free cached application metadata. */
     for(u8 i = 0; i < 2; i++)
     {
         TitleApplicationMetadata **cached_app_metadata = (i == 0 ? g_systemMetadata : g_userMetadata);
@@ -1216,7 +1135,6 @@ NX_INLINE void titleFreeApplicationMetadata(void)
     g_systemMetadata = g_userMetadata = NULL;
     g_systemMetadataCount = g_userMetadataCount = 0;
 
-    /* Free filtered application metadata. */
     if (g_filteredSystemMetadata) free(g_filteredSystemMetadata);
 
     if (g_filteredUserMetadata) free(g_filteredUserMetadata);
@@ -1224,7 +1142,6 @@ NX_INLINE void titleFreeApplicationMetadata(void)
     g_filteredSystemMetadata = g_filteredUserMetadata = NULL;
     g_filteredSystemMetadataCount = g_filteredUserMetadataCount = 0;
 
-    /* Free gamecard application metadata. */
     if (g_titleGameCardApplicationMetadata) free(g_titleGameCardApplicationMetadata);
 
     g_titleGameCardApplicationMetadata = NULL;
@@ -1246,21 +1163,17 @@ static bool titleReallocateApplicationMetadata(u32 extra_app_count, bool is_syst
             goto end;
         }
 
-        /* Free previously allocated application metadata entries. */
         for(u32 i = 0; i <= extra_app_count; i++) nxtcFreeApplicationMetadata(&(cached_app_metadata[cached_app_metadata_count + i]));
     }
 
     if (realloc_app_count)
     {
-        /* Reallocate application metadata pointer array. */
         tmp_app_metadata = realloc(cached_app_metadata, realloc_app_count * sizeof(TitleApplicationMetadata*));
         if (tmp_app_metadata)
         {
-            /* Update application metadata pointer. */
             cached_app_metadata = tmp_app_metadata;
             tmp_app_metadata = NULL;
 
-            /* Clear new application metadata pointer array area (if needed). */
             if (realloc_app_count > cached_app_metadata_count) memset(cached_app_metadata + cached_app_metadata_count, 0, extra_app_count * sizeof(TitleApplicationMetadata*));
         } else {
             LOG_MSG_ERROR("Failed to reallocate application metadata pointer array! (%u element[s]).", realloc_app_count);
@@ -1269,12 +1182,10 @@ static bool titleReallocateApplicationMetadata(u32 extra_app_count, bool is_syst
     } else
     if (cached_app_metadata)
     {
-        /* Free application metadata pointer array. */
         free(cached_app_metadata);
         cached_app_metadata = NULL;
     }
 
-    /* Update global pointer array. */
     if (is_system)
     {
         g_systemMetadata = cached_app_metadata;
@@ -1282,7 +1193,6 @@ static bool titleReallocateApplicationMetadata(u32 extra_app_count, bool is_syst
         g_userMetadata = cached_app_metadata;
     }
 
-    /* Update flag. */
     success = true;
 
 end:
@@ -1291,7 +1201,6 @@ end:
 
 NX_INLINE bool titleInitializePersistentTitleStorages(void)
 {
-    /* Initialize persistent title storages and populate them with TitleInfo elements. */
     for(u8 i = NcmStorageId_BuiltInSystem; i <= NcmStorageId_SdCard; i++)
     {
         if (!titleInitializeTitleStorage(i))
@@ -1301,16 +1210,10 @@ NX_INLINE bool titleInitializePersistentTitleStorages(void)
         }
     }
 
-    /* Initialize TitleApplicationMetadata pointers in TitleInfo elements within the populated title storages. */
-    /* This is done in a separate loop to make sure all TitleInfo data from all persistent title storages is loaded beforehand because we may have to load application metadata by hand from Control NCAs. */
-    /* If this ends up being the case, we will prefer using application metadata from updates. */
     for(u8 i = NcmStorageId_BuiltInSystem; i <= NcmStorageId_SdCard; i++) titleInitializeApplicationMetadataPointersWithinTitleStorage(i);
 
-    /* Flush title cache file. */
     nxtcFlushCacheFile();
 
-    /* Update linked lists for user applications, patches and add-on contents. */
-    /* This will also keep track of orphan titles -- titles with no available application metadata. */
     titleUpdateTitleInfoLinkedLists();
 
 #if LOG_LEVEL <= LOG_LEVEL_INFO
@@ -1338,7 +1241,7 @@ NX_INLINE bool titleInitializePersistentTitleStorages(void)
     }
 
 #undef ORPHAN_INFO_LOG
-#endif  /* LOG_LEVEL <= LOG_LEVEL_INFO */
+#endif
 
     return true;
 }
@@ -1356,7 +1259,6 @@ static bool titleInitializeTitleStorage(u8 storage_id)
         return false;
     }
 
-    /* Close title storage before proceeding. */
     titleCloseTitleStorage(storage_id);
 
     TitleStorage *title_storage = &(g_titleStorage[TITLE_STORAGE_INDEX(storage_id)]);
@@ -1366,32 +1268,24 @@ static bool titleInitializeTitleStorage(u8 storage_id)
     Result rc = 0;
     bool success = false;
 
-    /* Set ncm storage ID. */
     title_storage->storage_id = storage_id;
 
-    /* Open ncm database. */
     rc = ncmOpenContentMetaDatabase(ncm_db, storage_id);
     if (R_FAILED(rc))
     {
-        /* If the SD card is mounted, but it isn't currently being used by HOS, 0x21005 will be returned, so we'll just filter this particular error and continue. */
-        /* This can occur when using the "Nintendo" directory from a different console, or when the "sdmc:/Nintendo/Contents/private" file is corrupted. */
         LOG_MSG_ERROR("ncmOpenContentMetaDatabase failed for %s! (0x%X).", titleGetNcmStorageIdName(storage_id), rc);
         if (storage_id == NcmStorageId_SdCard && rc == 0x21005) success = true;
         goto end;
     }
 
-    /* Open ncm storage. */
     rc = ncmOpenContentStorage(ncm_storage, storage_id);
     if (R_FAILED(rc))
     {
-        /* If the SD card is mounted, but it isn't currently being used by HOS, 0x21005 will be returned, so we'll just filter this particular error and continue. */
-        /* This can occur when using the "Nintendo" directory from a different console, or when the "sdmc:/Nintendo/Contents/private" file is corrupted. */
         LOG_MSG_ERROR("ncmOpenContentStorage failed for %s! (0x%X).", titleGetNcmStorageIdName(storage_id), rc);
         if (storage_id == NcmStorageId_SdCard && rc == 0x21005) success = true;
         goto end;
     }
 
-    /* Generate title info entries for this storage. */
     if (!titleGenerateTitleInfoEntriesForTitleStorage(title_storage))
     {
         LOG_MSG_ERROR("Failed to generate title info entries for %s!", titleGetNcmStorageIdName(storage_id));
@@ -1400,7 +1294,6 @@ static bool titleInitializeTitleStorage(u8 storage_id)
 
     LOG_MSG_INFO("Loaded %u title info %s from %s.", title_storage->title_count, (title_storage->title_count == 1 ? "entry" : "entries"), titleGetNcmStorageIdName(storage_id));
 
-    /* Update flag. */
     success = true;
 
 end:
@@ -1415,24 +1308,20 @@ static bool titleInitializeGameCardTitleStorageByHashFileSystem(HashFileSystemPa
         return false;
     }
 
-    /* Close title storage before proceeding. */
     titleCloseTitleStorage(NcmStorageId_GameCard);
 
     TitleStorage *title_storage = &(g_titleStorage[TITLE_STORAGE_INDEX(NcmStorageId_GameCard)]);
     HashFileSystemContext hfs_ctx = {0};
     bool success = false;
 
-    /* Set ncm storage ID. */
     title_storage->storage_id = NcmStorageId_GameCard;
 
-    /* Get Hash FS context for the desired partition on the gamecard. */
     if (!gamecardGetHashFileSystemContext(hfs_partition_type, &hfs_ctx))
     {
         LOG_MSG_ERROR("Failed to retrieve HFS context for the gamecard's %s partition.", hfsGetPartitionNameString(hfs_partition_type));
         goto end;
     }
 
-    /* Generate title info entries for this storage. */
     if (!titleGenerateTitleInfoEntriesByHashFileSystemForGameCardTitleStorage(title_storage, &hfs_ctx))
     {
         LOG_MSG_ERROR("Failed to generate title info entries!");
@@ -1441,7 +1330,6 @@ static bool titleInitializeGameCardTitleStorageByHashFileSystem(HashFileSystemPa
 
     LOG_MSG_INFO("Loaded %u title info %s.", title_storage->title_count, (title_storage->title_count == 1 ? "entry" : "entries"));
 
-    /* Update flag. */
     success = true;
 
 end:
@@ -1458,7 +1346,6 @@ static void titleCloseTitleStorage(u8 storage_id)
     NcmContentMetaDatabase *ncm_db = &(title_storage->ncm_db);
     NcmContentStorage *ncm_storage = &(title_storage->ncm_storage);
 
-    /* Free title infos from this title storage. */
     if (title_storage->titles)
     {
         for(u32 i = 0; i < title_storage->title_count; i++)
@@ -1475,16 +1362,12 @@ static void titleCloseTitleStorage(u8 storage_id)
         title_storage->titles = NULL;
     }
 
-    /* Reset title count. */
     title_storage->title_count = 0;
 
-    /* Check if the ncm storage handle for this title storage has already been retrieved. If so, close it. */
     if (serviceIsActive(&(ncm_storage->s))) ncmContentStorageClose(ncm_storage);
 
-    /* Check if the ncm database handle for this title storage has already been retrieved. If so, close it. */
     if (serviceIsActive(&(ncm_db->s))) ncmContentMetaDatabaseClose(ncm_db);
 
-    /* Reset ncm storage ID. */
     title_storage->storage_id = NcmStorageId_None;
 }
 
@@ -1509,7 +1392,6 @@ static bool titleReallocateTitleInfoFromStorage(TitleStorage *title_storage, u32
             goto end;
         }
 
-        /* Free previously allocated title info entries. */
         for(u32 i = 0; i <= extra_title_count; i++)
         {
             TitleInfo *cur_title_info = title_info[title_count + i];
@@ -1524,15 +1406,12 @@ static bool titleReallocateTitleInfoFromStorage(TitleStorage *title_storage, u32
 
     if (realloc_title_count)
     {
-        /* Reallocate title info pointer array. */
         tmp_title_info = realloc(title_info, realloc_title_count * sizeof(TitleInfo*));
         if (tmp_title_info)
         {
-            /* Update title info pointer. */
             title_info = tmp_title_info;
             tmp_title_info = NULL;
 
-            /* Clear new title info pointer array area (if needed). */
             if (realloc_title_count > title_count) memset(title_info + title_count, 0, extra_title_count * sizeof(TitleInfo*));
         } else {
             LOG_MSG_ERROR("Failed to reallocate title info pointer array! (%u element[s]).", realloc_title_count);
@@ -1541,15 +1420,12 @@ static bool titleReallocateTitleInfoFromStorage(TitleStorage *title_storage, u32
     } else
     if (title_info)
     {
-        /* Free title info pointer array. */
         free(title_info);
         title_info = NULL;
     }
 
-    /* Update pointer array in global title storage. */
     title_storage->titles = title_info;
 
-    /* Update flag. */
     success = true;
 
 end:
@@ -1564,11 +1440,9 @@ static void titleInitializeApplicationMetadataPointersWithinTitleStorage(u8 stor
         return;
     }
 
-    /* Get title storage. */
     TitleStorage *title_storage = &(g_titleStorage[TITLE_STORAGE_INDEX(storage_id)]);
     if (!title_storage->titles || !*(title_storage->titles) || !title_storage->title_count) return;
 
-    /* Retrieve application metadata for the title info entries within this storage. */
     for(u32 i = 0; i < title_storage->title_count; i++) titleInitializeApplicationMetadataForTitleInfoEntry(title_storage->titles[i]);
 }
 
@@ -1587,7 +1461,6 @@ static void titleAddOrphanTitleInfoEntry(TitleInfo *orphan_title)
 {
     if (!orphan_title) return;
 
-    /* Reallocate orphan title info pointer array. */
     TitleInfo **tmp_orphan_info = realloc(g_orphanTitleInfo, (g_orphanTitleInfoCount + 1) * sizeof(TitleInfo*));
     if (!tmp_orphan_info)
     {
@@ -1598,10 +1471,8 @@ static void titleAddOrphanTitleInfoEntry(TitleInfo *orphan_title)
     g_orphanTitleInfo = tmp_orphan_info;
     tmp_orphan_info = NULL;
 
-    /* Set orphan title info entry pointer. */
     g_orphanTitleInfo[g_orphanTitleInfoCount++] = orphan_title;
 
-    /* Sort orphan title info entries by title ID, version and storage ID. */
     if (g_orphanTitleInfoCount > 1) qsort(g_orphanTitleInfo, g_orphanTitleInfoCount, sizeof(TitleInfo*), &titleInfoSortFunction);
 }
 
@@ -1610,19 +1481,16 @@ static bool titleGenerateMetadataEntriesFromSystemTitles(void)
     u32 extra_app_count = 0;
     bool success = false;
 
-    /* Reallocate application metadata pointer array. */
     if (!titleReallocateApplicationMetadata(g_systemTitlesCount, true, false))
     {
         LOG_MSG_ERROR("Failed to reallocate application metadata pointer array for system titles!");
         return false;
     }
 
-    /* Fill new application metadata entries. */
     for(extra_app_count = 0; extra_app_count < g_systemTitlesCount; extra_app_count++)
     {
         const TitleSystemEntry *system_title = &(g_systemTitles[extra_app_count]);
 
-        /* Allocate memory for the current entry. */
         TitleApplicationMetadata *cur_app_metadata = calloc(1, sizeof(TitleApplicationMetadata));
         if (!cur_app_metadata)
         {
@@ -1630,25 +1498,19 @@ static bool titleGenerateMetadataEntriesFromSystemTitles(void)
             goto end;
         }
 
-        /* Fill information. */
         cur_app_metadata->title_id = system_title->title_id;
         cur_app_metadata->name = strdup(system_title->name);
 
-        /* Set application metadata entry pointer. */
         g_systemMetadata[g_systemMetadataCount + extra_app_count] = cur_app_metadata;
     }
 
-    /* Update application metadata count. */
     g_systemMetadataCount += g_systemTitlesCount;
 
-    /* Sort application metadata entries by title ID. */
     if (g_systemMetadataCount > 1) qsort(g_systemMetadata, g_systemMetadataCount, sizeof(TitleApplicationMetadata*), &titleSystemMetadataSortFunction);
 
-    /* Update flag. */
     success = true;
 
 end:
-    /* Free previously allocated application metadata pointers. Ignore return value. */
     if (!success) titleReallocateApplicationMetadata(extra_app_count, true, true);
 
     return success;
@@ -1664,9 +1526,7 @@ static bool titleGenerateMetadataEntriesFromNsRecords(void)
 
     bool success = false, free_entries = false;
 
-    /* Retrieve NS application records in a loop until we get them all. */
     do {
-        /* Allocate memory for the NS application records. */
         tmp_app_records = realloc(app_records, app_records_size + app_records_block_size);
         if (!tmp_app_records)
         {
@@ -1678,30 +1538,26 @@ static bool titleGenerateMetadataEntriesFromNsRecords(void)
         tmp_app_records = NULL;
         app_records_size += app_records_block_size;
 
-        /* Clear newly allocated block. */
         NsApplicationRecord *app_records_block = &(app_records[app_records_count]);
         memset(app_records_block, 0, app_records_block_size);
 
-        /* Retrieve NS application records. */
         rc = nsListApplicationRecord(app_records_block, NS_APPLICATION_RECORD_BLOCK_SIZE, (s32)app_records_count, (s32*)&app_records_block_count);
         if (R_FAILED(rc))
         {
             LOG_MSG_ERROR("nsListApplicationRecord failed! (0x%X) (%u).", rc, app_records_count);
             if (!app_records_count) goto end;
-            break; /* Gotta work with what we have. */
+            break;
         }
 
         app_records_count += app_records_block_count;
     } while(app_records_block_count >= NS_APPLICATION_RECORD_BLOCK_SIZE);
 
-    /* Return right away if no records are available. */
     if (!app_records_count)
     {
         success = true;
         goto end;
     }
 
-    /* Reallocate application metadata pointer array. */
     if (!titleReallocateApplicationMetadata(app_records_count, false, false))
     {
         LOG_MSG_ERROR("Failed to reallocate application metadata pointer array for NS records!");
@@ -1710,53 +1566,41 @@ static bool titleGenerateMetadataEntriesFromNsRecords(void)
 
     free_entries = true;
 
-    /* Retrieve application metadata for each NS application record. */
     for(u32 i = 0; i < app_records_count; i++)
     {
         u64 app_id = app_records[i].application_id;
 
-        /* Retrieve application metadata from our cache. */
         TitleApplicationMetadata *cur_app_metadata = nxtcGetApplicationMetadataEntryById(app_id);
         if (!cur_app_metadata)
         {
-            /* Retrieve application metadata via ns. */
             cur_app_metadata = titleGenerateUserMetadataEntryFromNs(app_id);
             if (!cur_app_metadata) continue;
         }
 
-        /* Set application metadata entry pointer. */
         g_userMetadata[g_userMetadataCount + extra_app_count] = cur_app_metadata;
 
-        /* Increase extra application metadata counter. */
         extra_app_count++;
     }
 
-    /* Check retrieved application metadata count. */
     if (!extra_app_count)
     {
         LOG_MSG_ERROR("Unable to retrieve application metadata from NS application records! (%u element[s]).", app_records_count);
         goto end;
     }
 
-    /* Update application metadata count. */
     g_userMetadataCount += extra_app_count;
 
-    /* Free extra allocated pointers if we didn't use them. */
     if (extra_app_count < app_records_count) titleReallocateApplicationMetadata(0, false, false);
 
-    /* Sort application metadata entries by name. */
     if (g_userMetadataCount > 1) qsort(g_userMetadata, g_userMetadataCount, sizeof(TitleApplicationMetadata*), &titleUserMetadataSortFunction);
 
-    /* Flush title cache file. */
     nxtcFlushCacheFile();
 
-    /* Update flag. */
     success = true;
 
 end:
     if (app_records) free(app_records);
 
-    /* Free previously allocated application metadata pointers. Ignore return value. */
     if (!success && free_entries) titleReallocateApplicationMetadata(extra_app_count, false, true);
 
     return success;
@@ -1773,8 +1617,6 @@ static TitleApplicationMetadata *titleGetSystemMetadataEntry(u64 title_id)
     TitleApplicationMetadata *app_metadata = NULL;
     bool success = false;
 
-    /* Make sure we have no application metadata entry for the requested title ID. */
-    /* If we do, we'll just return a pointer to the existing entry. */
     app_metadata = titleFindApplicationMetadataByTitleId(title_id, true, 0);
     if (app_metadata)
     {
@@ -1782,7 +1624,6 @@ static TitleApplicationMetadata *titleGetSystemMetadataEntry(u64 title_id)
         goto end;
     }
 
-    /* Allocate memory for the current entry. */
     app_metadata = calloc(1, sizeof(TitleApplicationMetadata));
     if (!app_metadata)
     {
@@ -1790,24 +1631,19 @@ static TitleApplicationMetadata *titleGetSystemMetadataEntry(u64 title_id)
         goto end;
     }
 
-    /* Fill information for our dummy entry. */
     app_metadata->title_id = title_id;
     app_metadata->name = strdup("Unknown");
 
-    /* Reallocate application metadata pointer array. */
     if (!titleReallocateApplicationMetadata(1, true, false))
     {
         LOG_MSG_ERROR("Failed to reallocate application metadata pointer array for %016lX!", title_id);
         goto end;
     }
 
-    /* Set application metadata entry pointer. */
     g_systemMetadata[g_systemMetadataCount++] = app_metadata;
 
-    /* Sort application metadata entries by title ID. */
     if (g_systemMetadataCount > 1) qsort(g_systemMetadata, g_systemMetadataCount, sizeof(TitleApplicationMetadata*), &titleSystemMetadataSortFunction);
 
-    /* Update flag. */
     success = true;
 
 end:
@@ -1831,14 +1667,12 @@ static TitleApplicationMetadata *titleGenerateUserMetadataEntryFromNs(u64 title_
     u64 control_data_size = 0;
     TitleApplicationMetadata *app_metadata = NULL;
 
-    /* Retrieve application control data from ns. */
     if (!titleGetApplicationControlDataFromNs(title_id, g_nsAppControlData, &control_data_size))
     {
         LOG_MSG_ERROR("Failed to retrieve application control data for %016lX!", title_id);
         goto end;
     }
 
-    /* Initialize application metadata entry using the control data we just retrieved. */
     app_metadata = titleInitializeUserMetadataEntryFromApplicationControlData(title_id, g_nsAppControlData, control_data_size);
     if (!app_metadata) LOG_MSG_ERROR("Failed to generate application metadata entry for %016lX!", title_id);
 
@@ -1858,14 +1692,12 @@ static TitleApplicationMetadata *titleGenerateUserMetadataEntryFromControlNca(Ti
     u64 control_data_size = 0, app_id = titleGetApplicationIdByContentMetaKey(&(title_info->meta_key));
     TitleApplicationMetadata *app_metadata = NULL;
 
-    /* Retrieve application control data from Control NCA. */
     if (!titleGetApplicationControlDataFromControlNca(title_info, g_nsAppControlData, &control_data_size))
     {
         LOG_MSG_ERROR("Failed to retrieve application control data for %016lX!", title_info->meta_key.id);
         goto end;
     }
 
-    /* Initialize application metadata entry using the control data we just retrieved. */
     app_metadata = titleInitializeUserMetadataEntryFromApplicationControlData(app_id, g_nsAppControlData, control_data_size);
     if (!app_metadata) LOG_MSG_ERROR("Failed to generate application metadata entry for %016lX!", title_info->meta_key.id);
 
@@ -1884,7 +1716,6 @@ static bool titleGetApplicationControlDataFromNs(u64 title_id, NsApplicationCont
     Result rc = 0;
     u64 control_data_size = 0;
 
-    /* Retrieve application control data from ns. */
     rc = nsGetApplicationControlData(NsApplicationControlSource_Storage, title_id, out_control_data, sizeof(NsApplicationControlData), &control_data_size);
     if (R_FAILED(rc))
     {
@@ -1892,14 +1723,12 @@ static bool titleGetApplicationControlDataFromNs(u64 title_id, NsApplicationCont
         return false;
     }
 
-    /* Sanity check. */
     if (control_data_size < sizeof(NacpStruct))
     {
         LOG_MSG_ERROR("Retrieved application control data buffer for title ID \"%016lX\" is too small! (0x%lX).", title_id, control_data_size);
         return false;
     }
 
-    /* Update output size. */
     *out_control_data_size = control_data_size;
 
     return true;
@@ -1924,7 +1753,7 @@ static bool titleGetApplicationControlDataFromControlNca(TitleInfo *title_info, 
 
     Result rc = 0;
     NacpLanguageEntry *lang_entry = NULL;
-    NacpLanguage lang_id = NacpLanguage_AmericanEnglish;    /* Fallback value. */
+    NacpLanguage lang_id = NacpLanguage_AmericanEnglish;
 
     NacpIconContext *icon_ctx = NULL;
 
@@ -1933,7 +1762,6 @@ static bool titleGetApplicationControlDataFromControlNca(TitleInfo *title_info, 
     LOG_MSG_DEBUG("Retrieving application control data for %s %016lX in %s...", titleGetNcmContentMetaTypeName(title_info->meta_key.type), title_info->meta_key.id, \
                                                                                 titleGetNcmStorageIdName(title_info->storage_id));
 
-    /* Allocate memory for the NCA context. */
     nca_ctx = calloc(1, sizeof(NcaContext));
     if (!nca_ctx)
     {
@@ -1941,21 +1769,18 @@ static bool titleGetApplicationControlDataFromControlNca(TitleInfo *title_info, 
         goto end;
     }
 
-    /* Initialize NCA context. */
     if (!ncaInitializeContext(nca_ctx, storage_id, hfs_partition_type, &(title_info->meta_key), nacp_content, NULL))
     {
         LOG_MSG_ERROR("Failed to initialize NCA context for Control NCA from %016lX!", title_info->meta_key.id);
         goto end;
     }
 
-    /* Initialize NACP context. */
     if (!nacpInitializeContext(&nacp_ctx, nca_ctx))
     {
         LOG_MSG_ERROR("Failed to initialize NACP context for %016lX!", title_info->meta_key.id);
         goto end;
     }
 
-    /* Get language entry. */
     rc = nacpGetLanguageEntry((NacpStruct*)nacp_ctx.titles, &lang_entry);
     if (R_FAILED(rc))
     {
@@ -1963,10 +1788,8 @@ static bool titleGetApplicationControlDataFromControlNca(TitleInfo *title_info, 
         goto end;
     }
 
-    /* Determine language ID from the selected entry. */
     for(NacpLanguage i = NacpLanguage_AmericanEnglish; i < NacpLanguage_Count; i++)
     {
-        /* Don't proceed any further if no language entry was retrieved. */
         if (!lang_entry) break;
 
         NacpTitle *cur_title = &(nacp_ctx.titles[i]);
@@ -1978,7 +1801,6 @@ static bool titleGetApplicationControlDataFromControlNca(TitleInfo *title_info, 
         }
     }
 
-    /* Find the right NACP icon for the selected language entry. */
     for(u8 i = 0; i < nacp_ctx.icon_count; i++)
     {
         icon_ctx = &(nacp_ctx.icon_ctx[i]);
@@ -1986,17 +1808,14 @@ static bool titleGetApplicationControlDataFromControlNca(TitleInfo *title_info, 
         icon_ctx = NULL;
     }
 
-    /* Fallback to the first available icon if we couldn't find one for our language ID. */
     if (!icon_ctx && nacp_ctx.icon_ctx) icon_ctx = &(nacp_ctx.icon_ctx[0]);
 
-    /* Sanity check. */
     if (icon_ctx && (!icon_ctx->icon_size || icon_ctx->icon_size > NACP_MAX_ICON_SIZE))
     {
         LOG_MSG_ERROR("Invalid icon size! (0x%lX)", icon_ctx->icon_size);
         goto end;
     }
 
-    /* Fill output. */
     memcpy(&(out_control_data->nacp), nacp_ctx.data, sizeof(NacpStruct));
 
     if (icon_ctx)
@@ -2010,7 +1829,6 @@ static bool titleGetApplicationControlDataFromControlNca(TitleInfo *title_info, 
 
     *out_control_data_size = (sizeof(NacpStruct) + (icon_ctx ? icon_ctx->icon_size : 0));
 
-    /* Update flag. */
     success = true;
 
 end:
@@ -2029,14 +1847,10 @@ static TitleApplicationMetadata *titleInitializeUserMetadataEntryFromApplication
         return NULL;
     }
 
-    /* Calculate icon size. */
     size_t icon_size = (u32)(control_data_size - sizeof(NacpStruct));
 
-    /* Update title cache using the control data we have. */
-    /* If the control data uses compresses title strings, they will also be taken care of here. */
     if (!nxtcAddEntry(title_id, &(control_data->nacp), icon_size, control_data->icon, false)) return NULL;
 
-    /* Retrieve application metadata from our cache. */
     return nxtcGetApplicationMetadataEntryById(title_id);
 }
 
@@ -2048,7 +1862,6 @@ static void titleGenerateFilteredApplicationMetadataPointerArray(bool is_system)
     TitleApplicationMetadata **cached_app_metadata = (is_system ? g_systemMetadata : g_userMetadata);
     u32 cached_app_metadata_count = (is_system ? g_systemMetadataCount : g_userMetadataCount);
 
-    /* Reset the right pointer and counter based on the input flag. */
     if (is_system)
     {
         if (g_filteredSystemMetadata)
@@ -2068,24 +1881,20 @@ static void titleGenerateFilteredApplicationMetadataPointerArray(bool is_system)
         g_filteredUserMetadataCount = 0;
     }
 
-    /* Make sure we actually have cached application metadata entries we can work with. */
     if (!cached_app_metadata || !cached_app_metadata_count)
     {
         LOG_MSG_ERROR("Cached %s application metadata array is empty!", is_system ? "system" : "user");
         return;
     }
 
-    /* Loop through our cached application metadata entries. */
     for(u32 i = 0; i < cached_app_metadata_count; i++)
     {
         TitleApplicationMetadata *cur_app_metadata = cached_app_metadata[i];
         if (!cur_app_metadata) continue;
 
-        /* Skip current metadata entry if content data for this title isn't available. */
         if ((is_system && !_titleGetTitleInfoEntryFromStorageByTitleId(NcmStorageId_BuiltInSystem, cur_app_metadata->title_id)) || \
             (!is_system && !titleIsUserApplicationContentAvailable(cur_app_metadata->title_id))) continue;
 
-        /* Reallocate filtered application metadata pointer array. */
         tmp_filtered_app_metadata = realloc(filtered_app_metadata, (filtered_app_metadata_count + 1) * sizeof(TitleApplicationMetadata*));
         if (!tmp_filtered_app_metadata)
         {
@@ -2097,7 +1906,6 @@ static void titleGenerateFilteredApplicationMetadataPointerArray(bool is_system)
         filtered_app_metadata = tmp_filtered_app_metadata;
         tmp_filtered_app_metadata = NULL;
 
-        /* Set current pointer and increase counter. */
         filtered_app_metadata[filtered_app_metadata_count++] = cur_app_metadata;
     }
 
@@ -2107,7 +1915,6 @@ static void titleGenerateFilteredApplicationMetadataPointerArray(bool is_system)
         return;
     }
 
-    /* Update the right pointer and counter based on the input flag. */
     if (is_system)
     {
         g_filteredSystemMetadata = filtered_app_metadata;
@@ -2203,22 +2010,18 @@ static bool titleGenerateTitleInfoEntriesForTitleStorage(TitleStorage *title_sto
 
     bool success = false, free_entries = false;
 
-    /* Get content meta keys for this storage. */
     if (!titleGetMetaKeysFromContentDatabase(ncm_db, &meta_keys, &meta_key_count)) goto end;
 
-    /* Check if we're dealing with an empty storage. */
     if (!meta_key_count)
     {
         success = true;
         goto end;
     }
 
-    /* Reallocate pointer array in title storage. */
     if (!titleReallocateTitleInfoFromStorage(title_storage, meta_key_count, false)) goto end;
 
     free_entries = true;
 
-    /* Fill new title info entries. */
     for(u32 i = 0; i < meta_key_count; i++)
     {
         NcmContentMetaKey *cur_meta_key = &(meta_keys[i]);
@@ -2228,14 +2031,12 @@ static bool titleGenerateTitleInfoEntriesForTitleStorage(TitleStorage *title_sto
 
         TitleInfo *title_info = NULL;
 
-        /* Get content infos. */
         if (!titleGetContentInfosByMetaKey(ncm_db, cur_meta_key, &content_infos, &content_count))
         {
             LOG_MSG_ERROR("Failed to get content infos for %016lX!", cur_meta_key->id);
             continue;
         }
 
-        /* Generate TitleInfo entry. */
         title_info = titleGenerateTitleInfoEntry(storage_id, cur_meta_key, content_infos, content_count);
         if (!title_info)
         {
@@ -2244,34 +2045,26 @@ static bool titleGenerateTitleInfoEntriesForTitleStorage(TitleStorage *title_sto
             continue;
         }
 
-        /* Set title info entry pointer. */
         title_storage->titles[title_storage->title_count + extra_title_count] = title_info;
 
-        /* Increase extra title info counter. */
         extra_title_count++;
     }
 
-    /* Check retrieved title info count. */
     if (!extra_title_count)
     {
         LOG_MSG_ERROR("Unable to generate title info entries! (%u element[s]).", meta_key_count);
         goto end;
     }
 
-    /* Update title info count. */
     title_storage->title_count += extra_title_count;
 
-    /* Free extra allocated pointers if we didn't use them. */
     if (extra_title_count < meta_key_count) titleReallocateTitleInfoFromStorage(title_storage, 0, false);
 
-    /* Sort title info entries by title ID, version and storage ID. */
     if (title_storage->title_count > 1) qsort(title_storage->titles, title_storage->title_count, sizeof(TitleInfo*), &titleInfoSortFunction);
 
-    /* Update flag. */
     success = true;
 
 end:
-    /* Free previously allocated title info pointers. Ignore return value. */
     if (!success && free_entries) titleReallocateTitleInfoFromStorage(title_storage, extra_title_count, true);
 
     if (meta_keys) free(meta_keys);
@@ -2291,26 +2084,22 @@ static bool titleGenerateTitleInfoEntriesByHashFileSystemForGameCardTitleStorage
     u32 gc_meta_ctx_count = 0, extra_title_count = 0;
     bool success = false, free_entries = false;
 
-    /* Get gamecard Content Meta contexts. */
     if (!titleGetGameCardContentMetaContexts(hfs_ctx, &gc_meta_ctxs, &gc_meta_ctx_count))
     {
         LOG_MSG_ERROR("Failed to retrieve gamecard Content Meta contexts! (%s partition).", hfsGetPartitionNameString(hfs_ctx->type));
         goto end;
     }
 
-    /* Check if we're dealing with an empty storage. */
     if (!gc_meta_ctx_count)
     {
         success = true;
         goto end;
     }
 
-    /* Reallocate pointer array in title storage. */
     if (!titleReallocateTitleInfoFromStorage(title_storage, gc_meta_ctx_count, false)) goto end;
 
     free_entries = true;
 
-    /* Fill new title info entries. */
     for(u32 i = 0; i < gc_meta_ctx_count; i++)
     {
         TitleGameCardContentMetaContext *cur_gc_meta_ctx = &(gc_meta_ctxs[i]);
@@ -2321,14 +2110,12 @@ static bool titleGenerateTitleInfoEntriesByHashFileSystemForGameCardTitleStorage
 
         TitleInfo *title_info = NULL;
 
-        /* Get content infos. */
         if (!titleGetContentInfosByGameCardContentMetaContext(cur_gc_meta_ctx, hfs_ctx, &content_infos, &content_count))
         {
             LOG_MSG_ERROR("Failed to get content infos for %016lX! (%s partition).", meta_key->id, hfsGetPartitionNameString(hfs_ctx->type));
             continue;
         }
 
-        /* Generate TitleInfo entry. */
         title_info = titleGenerateTitleInfoEntry(NcmStorageId_GameCard, meta_key, content_infos, content_count);
         if (!title_info)
         {
@@ -2337,34 +2124,26 @@ static bool titleGenerateTitleInfoEntriesByHashFileSystemForGameCardTitleStorage
             continue;
         }
 
-        /* Set title info entry pointer. */
         title_storage->titles[title_storage->title_count + extra_title_count] = title_info;
 
-        /* Increase extra title info counter. */
         extra_title_count++;
     }
 
-    /* Check retrieved title info count. */
     if (!extra_title_count)
     {
         LOG_MSG_ERROR("Unable to generate title info entries! (%u element[s]).", gc_meta_ctx_count);
         goto end;
     }
 
-    /* Update title info count. */
     title_storage->title_count += extra_title_count;
 
-    /* Free extra allocated pointers if we didn't use them. */
     if (extra_title_count < gc_meta_ctx_count) titleReallocateTitleInfoFromStorage(title_storage, 0, false);
 
-    /* Sort title info entries by title ID, version and storage ID. */
     if (title_storage->title_count > 1) qsort(title_storage->titles, title_storage->title_count, sizeof(TitleInfo*), &titleInfoSortFunction);
 
-    /* Update flag. */
     success = true;
 
 end:
-    /* Free previously allocated title info pointers. Ignore return value. */
     if (!success && free_entries) titleReallocateTitleInfoFromStorage(title_storage, extra_title_count, true);
 
     titleFreeGameCardContentMetaContexts(&gc_meta_ctxs, gc_meta_ctx_count);
@@ -2383,7 +2162,6 @@ static TitleInfo *titleGenerateTitleInfoEntry(u8 storage_id, const NcmContentMet
     TitleInfo *title_info = NULL;
     u64 title_size = 0, content_size = 0;
 
-    /* Allocate memory for a new entry. */
     title_info = calloc(1, sizeof(TitleInfo));
     if (!title_info)
     {
@@ -2391,14 +2169,12 @@ static TitleInfo *titleGenerateTitleInfoEntry(u8 storage_id, const NcmContentMet
         return NULL;
     }
 
-    /* Calculate title size. */
     for(u32 i = 0; i < content_count; i++)
     {
         ncmContentInfoSizeToU64(&(content_infos[i]), &content_size);
         title_size += content_size;
     }
 
-    /* Fill information. */
     title_info->storage_id = storage_id;
     memcpy(&(title_info->meta_key), meta_key, sizeof(NcmContentMetaKey));
     title_info->version.value = meta_key->version;
@@ -2422,17 +2198,14 @@ static bool titleInitializeApplicationMetadataForTitleInfoEntry(TitleInfo *title
     TitleApplicationMetadata *app_metadata = NULL;
     bool is_gamecard = (title_info->storage_id == NcmStorageId_GameCard), prefer_ns = (g_useNsControlData && is_gamecard), success = false;
 
-    /* Short-circuit: return immediately if an application metadata pointer was already set. */
     if (title_info->app_metadata)
     {
         success = true;
         goto end;
     }
 
-    /* Short-circuit: return immediately if we're able to retrieve an application metadata pointer from our local data. */
     if (title_info->storage_id == NcmStorageId_BuiltInSystem)
     {
-        /* If no application metadata entry is found, titleGetSystemMetadataEntry() will take care of generating a dummy one. */
         success = ((title_info->app_metadata = titleGetSystemMetadataEntry(title_info->meta_key.id)) != NULL);
         goto end;
     } else
@@ -2442,24 +2215,18 @@ static bool titleInitializeApplicationMetadataForTitleInfoEntry(TitleInfo *title
         goto end;
     }
 
-    /* Try to retrieve application metadata from our cache. */
     app_metadata = nxtcGetApplicationMetadataEntryById(app_id);
     if (!app_metadata)
     {
         if (prefer_ns)
         {
-            /* Try to retrieve application metadata via ns if we're running under HOS < 20.0.0 *and* we're dealing with a gamecard title. */
             app_metadata = titleGenerateUserMetadataEntryFromNs(app_id);
             if (app_metadata) goto app_realloc;
         }
 
-        /* Find the latest available update for the provided title. We'll use to retrieve data from its Control NCA. */
-        /* We'll fallback to a user application if we can't find an update. */
         TitleInfo *control_title_info = titleGetLatestAvailablePatchForUserTitle(NcmStorageId_Any, title_info);
         if (!control_title_info) control_title_info = (title_info->meta_key.type == NcmContentMetaType_Application ? title_info : _titleGetTitleInfoEntryFromStorageByTitleId(NcmStorageId_Any, app_id));
 
-        /* Try to retrieve application metadata from a Control NCA. */
-        /* We'll fallback to using ns control data as a last resort, but only if our initial precondition wasn't met. */
         app_metadata = (control_title_info ? titleGenerateUserMetadataEntryFromControlNca(control_title_info) : NULL);
         if (!app_metadata && !prefer_ns) app_metadata = titleGenerateUserMetadataEntryFromNs(app_id);
     }
@@ -2471,20 +2238,16 @@ static bool titleInitializeApplicationMetadataForTitleInfoEntry(TitleInfo *title
     }
 
 app_realloc:
-    /* Reallocate application metadata pointer array. */
     if (!titleReallocateApplicationMetadata(1, false, false))
     {
         LOG_MSG_ERROR("Failed to reallocate application metadata pointer array for %016lX!", title_info->meta_key.id);
         goto end;
     }
 
-    /* Set application metadata entry pointer. */
     g_userMetadata[g_userMetadataCount++] = app_metadata;
 
-    /* Sort application metadata entries by name. */
     if (g_userMetadataCount > 1) qsort(g_userMetadata, g_userMetadataCount, sizeof(TitleApplicationMetadata*), &titleUserMetadataSortFunction);
 
-    /* Update flag. */
     success = true;
 
 end:
@@ -2515,7 +2278,6 @@ static bool titleGetMetaKeysFromContentDatabase(NcmContentMetaDatabase *ncm_db, 
     size_t meta_keys_size = sizeof(NcmContentMetaKey);
     bool success = false;
 
-    /* Allocate memory for the ncm application content meta keys. */
     meta_keys = calloc(1, meta_keys_size);
     if (!meta_keys)
     {
@@ -2523,8 +2285,6 @@ static bool titleGetMetaKeysFromContentDatabase(NcmContentMetaDatabase *ncm_db, 
         goto end;
     }
 
-    /* Get a full list of all titles available in this storage. */
-    /* Meta type '0' means all title types will be retrieved. */
     rc = ncmContentMetaDatabaseList(ncm_db, (s32*)&total, (s32*)&written, meta_keys, 1, 0, 0, 0, UINT64_MAX, NcmContentInstallType_Full);
     if (R_FAILED(rc))
     {
@@ -2532,8 +2292,6 @@ static bool titleGetMetaKeysFromContentDatabase(NcmContentMetaDatabase *ncm_db, 
         goto end;
     }
 
-    /* Check if our application meta keys buffer was actually filled. */
-    /* If it wasn't, odds are there are no titles in this storage. */
     if (!written || !total)
     {
         *out_meta_key_count = 0;
@@ -2541,13 +2299,10 @@ static bool titleGetMetaKeysFromContentDatabase(NcmContentMetaDatabase *ncm_db, 
         goto end;
     }
 
-    /* Check if we need to resize our application meta keys buffer. */
     if (total > written)
     {
-        /* Update application meta keys buffer size. */
         meta_keys_size *= total;
 
-        /* Reallocate application meta keys buffer. */
         meta_keys_tmp = realloc(meta_keys, meta_keys_size);
         if (!meta_keys_tmp)
         {
@@ -2558,7 +2313,6 @@ static bool titleGetMetaKeysFromContentDatabase(NcmContentMetaDatabase *ncm_db, 
         meta_keys = meta_keys_tmp;
         meta_keys_tmp = NULL;
 
-        /* Issue call again. */
         rc = ncmContentMetaDatabaseList(ncm_db, (s32*)&total, (s32*)&written, meta_keys, (s32)total, 0, 0, 0, UINT64_MAX, NcmContentInstallType_Full);
         if (R_FAILED(rc))
         {
@@ -2566,7 +2320,6 @@ static bool titleGetMetaKeysFromContentDatabase(NcmContentMetaDatabase *ncm_db, 
             goto end;
         }
 
-        /* Safety check. */
         if (written != total)
         {
             LOG_MSG_ERROR("Application meta key count mismatch! (%u != %u).", written, total);
@@ -2574,7 +2327,6 @@ static bool titleGetMetaKeysFromContentDatabase(NcmContentMetaDatabase *ncm_db, 
         }
     }
 
-    /* Update output. */
     *out_meta_keys = meta_keys;
     *out_meta_key_count = total;
 
@@ -2604,7 +2356,6 @@ static bool titleGetContentInfosByMetaKey(NcmContentMetaDatabase *ncm_db, const 
 
     bool success = false;
 
-    /* Retrieve content meta header. */
     rc = ncmContentMetaDatabaseGet(ncm_db, meta_key, &content_meta_header_read_size, &content_meta_header, sizeof(NcmContentMetaHeader));
     if (R_FAILED(rc))
     {
@@ -2618,7 +2369,6 @@ static bool titleGetContentInfosByMetaKey(NcmContentMetaDatabase *ncm_db, const 
         goto end;
     }
 
-    /* Get content count. */
     content_count = (u32)content_meta_header.content_count;
     if (!content_count)
     {
@@ -2626,7 +2376,6 @@ static bool titleGetContentInfosByMetaKey(NcmContentMetaDatabase *ncm_db, const 
         goto end;
     }
 
-    /* Allocate memory for the content infos. */
     content_infos = calloc(content_count, sizeof(NcmContentInfo));
     if (!content_infos)
     {
@@ -2634,7 +2383,6 @@ static bool titleGetContentInfosByMetaKey(NcmContentMetaDatabase *ncm_db, const 
         goto end;
     }
 
-    /* Retrieve content infos. */
     rc = ncmContentMetaDatabaseListContentInfo(ncm_db, (s32*)&written, content_infos, (s32)content_count, meta_key, 0);
     if (R_FAILED(rc))
     {
@@ -2648,7 +2396,6 @@ static bool titleGetContentInfosByMetaKey(NcmContentMetaDatabase *ncm_db, const 
         goto end;
     }
 
-    /* Update output. */
     *out_content_infos = content_infos;
     *out_content_count = content_count;
 
@@ -2675,21 +2422,18 @@ static bool titleGetGameCardContentMetaContexts(HashFileSystemContext *hfs_ctx, 
 
     bool success = false;
 
-    /* Loop through all Hash FS file entries. */
     for(u32 i = 0; i < hfs_entry_count; i++)
     {
         const HashFileSystemEntry *hfs_entry = NULL;
         const char *hfs_entry_name = NULL;
         size_t meta_nca_filename_len = 0;
 
-        /* Retrieve Hash FS file entry information. */
         if (!(hfs_entry = hfsGetEntryByIndex(hfs_ctx, i)) || !(hfs_entry_name = hfsGetEntryName(hfs_ctx, hfs_entry)))
         {
             LOG_MSG_ERROR("Failed to retrieve Hash FS file entry information for index %u (%s partition).", i, hfsGetPartitionNameString(hfs_ctx->type));
             goto end;
         }
 
-        /* Skip non-Meta NCAs. */
         if ((meta_nca_filename_len = strlen(hfs_entry_name)) < NCA_HFS_META_NAME_LENGTH || \
             strcasecmp(hfs_entry_name + meta_nca_filename_len - 9, ".cnmt.nca") != 0)
         {
@@ -2697,7 +2441,6 @@ static bool titleGetGameCardContentMetaContexts(HashFileSystemContext *hfs_ctx, 
             continue;
         }
 
-        /* Reallocate contexts buffer. */
         gc_meta_ctxs_tmp = realloc(gc_meta_ctxs, (gc_meta_ctx_count + 1) * sizeof(TitleGameCardContentMetaContext));
         if (!gc_meta_ctxs_tmp)
         {
@@ -2708,30 +2451,25 @@ static bool titleGetGameCardContentMetaContexts(HashFileSystemContext *hfs_ctx, 
 
         gc_meta_ctxs = gc_meta_ctxs_tmp;
 
-        /* Clear current context and increase counter. */
         gc_meta_ctxs_tmp = &(gc_meta_ctxs[gc_meta_ctx_count++]);
         memset(gc_meta_ctxs_tmp, 0, sizeof(TitleGameCardContentMetaContext));
 
-        /* Get pointers for NCA and Content Meta contexts. */
         NcaContext *nca_ctx = &(gc_meta_ctxs_tmp->nca_ctx);
         ContentMetaContext *cnmt_ctx = &(gc_meta_ctxs_tmp->cnmt_ctx);
         NcmContentMetaKey *meta_key = &(gc_meta_ctxs_tmp->meta_key);
 
-        /* Initialize NCA context. */
         if (!ncaInitializeContextByHashFileSystemEntry(nca_ctx, hfs_ctx, hfs_entry, NULL))
         {
             LOG_MSG_ERROR("Failed to initialize NCA context for \"%s\" (index %u, %s partition).", hfs_entry_name, i, hfsGetPartitionNameString(hfs_ctx->type));
             goto end;
         }
 
-        /* Initialize Content Meta context. */
         if (!cnmtInitializeContext(cnmt_ctx, nca_ctx))
         {
             LOG_MSG_ERROR("Failed to initialize Content Meta context for \"%s\" (index %u, %s partition).", hfs_entry_name, i, hfsGetPartitionNameString(hfs_ctx->type));
             goto end;
         }
 
-        /* Manually fill content meta key using CNMT info. */
         meta_key->id = nca_ctx->title_id = cnmt_ctx->packaged_header->title_id;
         meta_key->version = nca_ctx->title_version.value = cnmt_ctx->packaged_header->version.value;
         meta_key->type = nca_ctx->title_type = cnmt_ctx->packaged_header->content_meta_type;
@@ -2740,7 +2478,6 @@ static bool titleGetGameCardContentMetaContexts(HashFileSystemContext *hfs_ctx, 
 
     if (gc_meta_ctx_count)
     {
-        /* Update output. */
         *out_gc_meta_ctxs = gc_meta_ctxs;
         *out_gc_meta_ctx_count = gc_meta_ctx_count;
     } else {
@@ -2748,7 +2485,6 @@ static bool titleGetGameCardContentMetaContexts(HashFileSystemContext *hfs_ctx, 
         *out_gc_meta_ctx_count = 0;
     }
 
-    /* Update flag. */
     success = true;
 
 end:
@@ -2779,7 +2515,6 @@ static bool titleGetContentInfosByGameCardContentMetaContext(TitleGameCardConten
     NcmContentInfo *content_infos = NULL, *content_infos_tmp = NULL, *meta_content_info = NULL;
     u32 content_count = (gc_meta_ctx->cnmt_ctx.packaged_header->content_count + 1), available_count = 0;
 
-    /* Allocate memory for the content infos. */
     content_infos = calloc(content_count, sizeof(NcmContentInfo));
     if (!content_infos)
     {
@@ -2787,7 +2522,6 @@ static bool titleGetContentInfosByGameCardContentMetaContext(TitleGameCardConten
         return false;
     }
 
-    /* Reserve the very first content info entry for our Meta NCA. Update the available content count while we're at it. */
     meta_content_info = &(content_infos[available_count++]);
     memcpy(&(meta_content_info->content_id), &(gc_meta_ctx->nca_ctx.content_id), sizeof(NcmContentId));
     ncmU64ToContentInfoSize(gc_meta_ctx->nca_ctx.content_size, meta_content_info);
@@ -2795,15 +2529,11 @@ static bool titleGetContentInfosByGameCardContentMetaContext(TitleGameCardConten
     meta_content_info->content_type = NcmContentType_Meta;
     meta_content_info->id_offset = 0;
 
-    //LOG_DATA_DEBUG(meta_content_info, sizeof(NcmContentInfo), "Forged Meta content record:");
-
-    /* Loop through our NcmPackagedContentInfo entries. */
     for(u32 i = 0; i < (content_count - 1); i++)
     {
         char nca_filename[0x30] = {0};
         NcmContentInfo *cur_content_info = &(gc_meta_ctx->cnmt_ctx.packaged_content_info[i].info);
 
-        /* Make sure this content exists on the inserted gamecard. */
         utilsGenerateHexString(nca_filename, sizeof(nca_filename), cur_content_info->content_id.c, sizeof(cur_content_info->content_id.c), false);
         strcat(nca_filename, cur_content_info->content_type == NcmContentType_Meta ? ".cnmt.nca" : ".nca");
 
@@ -2814,19 +2544,16 @@ static bool titleGetContentInfosByGameCardContentMetaContext(TitleGameCardConten
             continue;
         }
 
-        /* Copy content info data and update available content count. */
         memcpy(&(content_infos[available_count++]), cur_content_info, sizeof(NcmContentInfo));
     }
 
     if (available_count < content_count)
     {
-        /* Reallocate output buffer, if needed. */
         content_infos_tmp = realloc(content_infos, available_count * sizeof(NcmContentInfo));
         if (content_infos_tmp) content_infos = content_infos_tmp;
         content_infos_tmp = NULL;
     }
 
-    /* Update output. */
     *out_content_infos = content_infos;
     *out_content_count = available_count;
 
@@ -2835,32 +2562,25 @@ static bool titleGetContentInfosByGameCardContentMetaContext(TitleGameCardConten
 
 static void titleUpdateTitleInfoLinkedLists(void)
 {
-    /* Free orphan title info entries. */
     titleFreeOrphanTitleInfoEntries();
 
-    /* Loop through all available title storages. */
     for(u8 i = NcmStorageId_GameCard; i <= NcmStorageId_SdCard; i++)
     {
-        /* Don't process system titles. */
         if (i == NcmStorageId_BuiltInSystem) continue;
 
         TitleStorage *title_storage = &(g_titleStorage[TITLE_STORAGE_INDEX(i)]);
         TitleInfo **titles = title_storage->titles;
         u32 title_count = title_storage->title_count;
 
-        /* Don't proceed if the current storage holds no titles. */
         if (!titles || !title_count) continue;
 
-        /* Process titles from the current storage. */
         for(u32 j = 0; j < title_count; j++)
         {
-            /* Get pointer to the current title info and reset its linked list pointers. */
             TitleInfo *child_info = titles[j];
             if (!child_info) continue;
 
             child_info->previous = child_info->next = NULL;
 
-            /* If we're dealing with a title that's not a user application, patch, add-on content or add-on content patch, flag it as orphan and proceed onto the next one. */
             if (child_info->meta_key.type < NcmContentMetaType_Application || (child_info->meta_key.type > NcmContentMetaType_AddOnContent && \
                 child_info->meta_key.type != NcmContentMetaType_DataPatch))
             {
@@ -2870,26 +2590,19 @@ static void titleUpdateTitleInfoLinkedLists(void)
 
             if (child_info->meta_key.type != NcmContentMetaType_Application && !child_info->app_metadata)
             {
-                /* We're dealing with a patch, an add-on content or an add-on content patch. */
-                /* We'll just retrieve a pointer to the first matching user application entry and use it to set a pointer to an application metadata entry. */
                 u64 app_id = titleGetApplicationIdByContentMetaKey(&(child_info->meta_key));
                 TitleInfo *parent = _titleGetTitleInfoEntryFromStorageByTitleId(NcmStorageId_Any, app_id);
                 if (parent)
                 {
-                    /* Set pointer to application metadata. */
                     child_info->app_metadata = parent->app_metadata;
                 } else {
-                    /* Add orphan title info entry since we have no application metadata. */
                     titleAddOrphanTitleInfoEntry(child_info);
                     continue;
                 }
             }
 
-            /* Locate previous user application, patch, add-on content or add-on content patch entry. */
-            /* If it's found, we will update both its next pointer and the previous pointer from the current entry. */
             for(u8 k = i; k >= NcmStorageId_GameCard; k--)
             {
-                /* Don't process system titles. And don't proceed if we're currently dealing with the first entry from a storage. */
                 if (k == NcmStorageId_BuiltInSystem || (k == i && j == 0)) continue;
 
                 TitleStorage *prev_title_storage = &(g_titleStorage[TITLE_STORAGE_INDEX(k)]);
@@ -2897,7 +2610,6 @@ static void titleUpdateTitleInfoLinkedLists(void)
                 u32 prev_title_count = prev_title_storage->title_count;
                 u32 start_idx = (k == i ? j : prev_title_count);
 
-                /* Don't proceed if the current storage holds no titles. */
                 if (!prev_titles || !prev_title_count) continue;
 
                 for(u32 l = start_idx; l > 0; l--)
@@ -3006,16 +2718,12 @@ static bool _titleGetUserApplicationData(u64 app_id, TitleUserApplicationData *o
 
     bool ret = false;
 
-    /* Clear output. */
     memset(out, 0, sizeof(TitleUserApplicationData));
 
-    /* Get info for the first user application title. */
     out->app_info = _titleGetTitleInfoEntryFromStorageByTitleId(NcmStorageId_Any, app_id);
 
-    /* Get info for the first patch title. */
     out->patch_info = _titleGetTitleInfoEntryFromStorageByTitleId(NcmStorageId_Any, titleGetPatchIdByApplicationId(app_id));
 
-    /* Get info for the first add-on content and add-on content patch titles. */
     for(u8 i = NcmStorageId_GameCard; i <= NcmStorageId_SdCard; i++)
     {
         if (i == NcmStorageId_BuiltInSystem) continue;
@@ -3043,7 +2751,6 @@ static bool _titleGetUserApplicationData(u64 app_id, TitleUserApplicationData *o
         if (out->aoc_info && out->aoc_patch_info) break;
     }
 
-    /* Check retrieved title info. */
     ret = (out->app_info || out->patch_info || out->aoc_info || out->aoc_patch_info);
     if (!ret) LOG_MSG_ERROR("Failed to retrieve user application data for ID \"%016lX\"!", app_id);
 
@@ -3061,7 +2768,6 @@ static TitleInfo *titleDuplicateTitleInfoFull(const TitleInfo *title_info, Title
     TitleInfo *title_info_dup = NULL, *tmp1 = NULL, *tmp2 = NULL;
     bool dup_previous = false, dup_next = false, success = false;
 
-    /* Duplicate TitleInfo object. */
     title_info_dup = _titleDuplicateTitleInfo(title_info);
     if (!title_info_dup)
     {
@@ -3091,31 +2797,19 @@ static TitleInfo *titleDuplicateTitleInfoFull(const TitleInfo *title_info, Title
         } \
     }
 
-    /* Duplicate linked lists based on two different principles: */
-    /* 1) Linked list pointers will only be populated if their corresponding pointer is also populated in the TitleInfo element to duplicate. */
-    /* 2) Pointers passed into this function take precedence before actual data duplication. */
     TITLE_DUPLICATE_LINKED_LIST(previous, NULL, title_info_dup);
     TITLE_DUPLICATE_LINKED_LIST(next, title_info_dup, NULL);
 
-    /* Update flag. */
     success = true;
 
 end:
-    /* We can't directly use titleFreeTitleInfo() on title_info_dup because some or all of the linked list data may have been provided as function arguments. */
-    /* So we'll take care of freeing data the old fashioned way. */
     if (!success && title_info_dup)
     {
-        /* Free content infos pointer. */
         if (title_info_dup->content_infos) free(title_info_dup->content_infos);
 
-        /* Free previous and next linked lists (if duplicated). */
-        /* We need to take care of not freeing the linked lists right away, either because we may have already freed them, or because they may have been passed as arguments. */
-        /* Furthermore, both the next pointer from the previous sibling and the previous pointer from the next sibling reference our current duplicated entry. */
-        /* To avoid issues, we'll just clear all linked list pointers. */
         TITLE_FREE_DUPLICATED_LINKED_LIST(previous);
         TITLE_FREE_DUPLICATED_LINKED_LIST(next);
 
-        /* Free allocated buffer and update return pointer. */
         free(title_info_dup);
         title_info_dup = NULL;
     }
@@ -3139,7 +2833,6 @@ static TitleInfo *_titleDuplicateTitleInfo(const TitleInfo *title_info)
     NcmContentInfo *content_infos_dup = NULL;
     bool success = false;
 
-    /* Allocate memory for the new TitleInfo element. */
     title_info_dup = calloc(1, sizeof(TitleInfo));
     if (!title_info_dup)
     {
@@ -3147,11 +2840,9 @@ static TitleInfo *_titleDuplicateTitleInfo(const TitleInfo *title_info)
         return NULL;
     }
 
-    /* Copy TitleInfo data. */
     memcpy(title_info_dup, title_info, sizeof(TitleInfo));
     title_info_dup->previous = title_info_dup->next = NULL;
 
-    /* Allocate memory for NcmContentInfo elements. */
     content_infos_dup = calloc(title_info->content_count, sizeof(NcmContentInfo));
     if (!content_infos_dup)
     {
@@ -3159,13 +2850,10 @@ static TitleInfo *_titleDuplicateTitleInfo(const TitleInfo *title_info)
         goto end;
     }
 
-    /* Copy NcmContentInfo data. */
     memcpy(content_infos_dup, title_info->content_infos, title_info->content_count * sizeof(NcmContentInfo));
 
-    /* Update content infos pointer. */
     title_info_dup->content_infos = content_infos_dup;
 
-    /* Update flag. */
     success = true;
 
 end:
@@ -3201,11 +2889,6 @@ static bool titleGetApplicationControlPropertyParams(const TitleInfo *title_info
     char *tmp_str = NULL;
     bool success = false;
 
-    /*LOG_MSG_DEBUG("Retrieving application control property params for %s \"%s\" (%016lX) in %s...", titleGetNcmContentMetaTypeName(title_info->meta_key.type), \
-                                                                                                    title_info->app_metadata->name, title_info->meta_key.id, \
-                                                                                                    titleGetNcmStorageIdName(title_info->storage_id));*/
-
-    /* Allocate memory for the NCA context. */
     nca_ctx = (nca_ctx_buf ? nca_ctx_buf : calloc(1, sizeof(NcaContext)));
     if (!nca_ctx)
     {
@@ -3213,14 +2896,12 @@ static bool titleGetApplicationControlPropertyParams(const TitleInfo *title_info
         goto end;
     }
 
-    /* Initialize NCA context. */
     if (!ncaInitializeContext(nca_ctx, storage_id, hfs_partition_type, &(title_info->meta_key), nacp_content, NULL))
     {
         LOG_MSG_ERROR("Failed to initialize NCA context for Control NCA from %016lX!", title_info->meta_key.id);
         goto end;
     }
 
-    /* Initialize NACP context. */
     if (!nacpInitializeContext(&nacp_ctx, nca_ctx))
     {
         LOG_MSG_ERROR("Failed to initialize NACP context for %016lX!", title_info->meta_key.id);
@@ -3243,15 +2924,12 @@ static bool titleGetApplicationControlPropertyParams(const TitleInfo *title_info
         *out_var = tmp_str; \
     }
 
-    /* Duplicate and trim Display Version string. */
     TITLE_DUP_NACP_STR_PARAM(out_display_version, display_version, "Display Version");
 
-    /* Duplicate and trim BCAT Passphrase string. */
     TITLE_DUP_NACP_STR_PARAM(out_bcat_passphrase, bcat_passphrase, "BCAT Passphrase");
 
 #undef TITLE_DUP_NACP_STR_PARAM
 
-    /* Update flag. */
     success = true;
 
 end:
@@ -3282,7 +2960,6 @@ static char *_titleGenerateTitleRecordsCsv(size_t *out_csv_size, u32 *out_proc_t
         return NULL;
     }
 
-    /* Allocate memory for the NCA context. */
     nca_ctx = calloc(1, sizeof(NcaContext));
     if (!nca_ctx)
     {
@@ -3290,33 +2967,24 @@ static char *_titleGenerateTitleRecordsCsv(size_t *out_csv_size, u32 *out_proc_t
         goto end;
     }
 
-    /* Append CSV header. */
     if (!utilsAppendFormattedStringToBuffer(&csv_buf, &csv_buf_size, "Name,Type,Title ID,Title Version,Display Version,Source Storage,Content Count,Size,SDK Version,Build ID,BCAT Passphrase,Rights ID,Encrypted Title Key,Decrypted Title Key\r\n")) goto end;
 
-    /* Loop through our filtered application metadata entries. */
-    /* We will generate a CSV title record for each one and append it to our output buffer. */
     for(u32 i = 0; i < filtered_app_metadata_count; i++) titleGenerateCsvTitleRecordsFromApplicationMetadata(&csv_buf, &csv_buf_size, &proc_title_cnt, nca_ctx, filtered_app_metadata[i], is_system, use_gamecard);
 
-    /* Check if any orphan titles are available. */
     if (!is_system && titleAreOrphanTitlesAvailable())
     {
-        /* Loop through our orphan title entries. */
         for(u32 i = 0; i < g_orphanTitleInfoCount; i++)
         {
-            /* Append title record to our output CSV buffer and increase processed titles counter. */
             TitleInfo *title_info = g_orphanTitleInfo[i];
             if (title_info && titleGenerateCsvTitleRecordFromTitleInfo(&csv_buf, &csv_buf_size, nca_ctx, title_info, NULL)) proc_title_cnt++;
         }
     }
 
-    /* Check if we actually processed any titles. */
     if (proc_title_cnt)
     {
-        /* Update output. */
         *out_csv_size = strlen(csv_buf);
         if (out_proc_title_cnt) *out_proc_title_cnt = proc_title_cnt;
 
-        /* Update flag. */
         success = true;
     } else {
         LOG_MSG_INFO("No %s titles were processed.", is_system ? "system" : "user");
@@ -3346,7 +3014,6 @@ static void titleGenerateCsvTitleRecordsFromApplicationMetadata(char **csv_buf, 
     TitleInfo *title_info = NULL;
     char *escaped_title_name = NULL;
 
-    /* Retrieve title info entry if we're dealing with a system title, or user application data if we're dealing with a user title. */
     if (is_system && !(title_info = _titleGetTitleInfoEntryFromStorageByTitleId(NcmStorageId_BuiltInSystem, app_metadata->title_id)))
     {
         LOG_MSG_WARNING("Failed to retrieve title info entry for %016lX!", app_metadata->title_id);
@@ -3358,7 +3025,6 @@ static void titleGenerateCsvTitleRecordsFromApplicationMetadata(char **csv_buf, 
         return;
     }
 
-    /* Escape title name, if needed. */
     if (strchr(app_metadata->name, ',') != NULL || strchr(app_metadata->name, '"') != NULL)
     {
         escaped_title_name = utilsEscapeCharacters(app_metadata->name, "\"", '"');
@@ -3372,36 +3038,27 @@ static void titleGenerateCsvTitleRecordsFromApplicationMetadata(char **csv_buf, 
     const u8 start_val = (!is_system ? NcmContentMetaType_Application : NcmContentMetaType_Unknown);
     const u8 end_val = (!is_system ? NcmContentMetaType_DataPatch : NcmContentMetaType_Unknown);
 
-    /* Process all title types available in the retrieved user application data, in order. */
-    /* Nothing else must be done for system titles. */
     for(u8 j = start_val; j <= end_val; j++)
     {
-        /* Skip Delta type. */
         if (j == NcmContentMetaType_Delta) continue;
 
         if (!is_system)
         {
-            /* Get the right title info pointer for the current title type. */
             title_info = (j == NcmContentMetaType_Application  ? user_app_data.app_info : \
                          (j == NcmContentMetaType_Patch        ? user_app_data.patch_info : \
                          (j == NcmContentMetaType_AddOnContent ? user_app_data.aoc_info : user_app_data.aoc_patch_info)));
         }
 
-        /* Process title info linked list. */
         while(title_info)
         {
-            /* Skip current entry if we're not supposed to process gamecard-based titles. */
             if (title_info->storage_id == NcmStorageId_GameCard && !use_gamecard)
             {
                 title_info = title_info->next;
                 continue;
             }
 
-            /* Append title record to our output CSV buffer and increase processed titles counter. */
             if (titleGenerateCsvTitleRecordFromTitleInfo(csv_buf, csv_buf_size, nca_ctx, title_info, escaped_title_name) && proc_title_cnt) (*proc_title_cnt)++;
 
-            /* Get next pointer in the current linked list. */
-            /* This is guaranteed to be NULL for system titles. */
             title_info = title_info->next;
         }
     }
@@ -3420,12 +3077,12 @@ static bool titleGenerateCsvTitleRecordFromTitleInfo(char **csv_buf, size_t *csv
     const char *title_name = ((escaped_title_name && *escaped_title_name) ? escaped_title_name : \
                               title_info->app_metadata                    ? title_info->app_metadata->name : "[UNKNOWN]");
 
-    NcmContentInfo *program_content = titleGetContentInfoByTypeAndIdOffset(title_info, NcmContentType_Program, 0); // Ticket Initialization (Application, Patch), Build ID, SDK Version.
-    NcmContentInfo *data_content = titleGetContentInfoByTypeAndIdOffset(title_info, NcmContentType_Data, 0); // Ticket Initialization (AddOnContent), SDK Version.
-    NcmContentInfo *nacp_content = titleGetContentInfoByTypeAndIdOffset(title_info, NcmContentType_Control, 0); // Display Version, BCAT Passphrase.
-    NcmContentInfo *meta_content = titleGetContentInfoByTypeAndIdOffset(title_info, NcmContentType_Meta, 0); // SDK Version (fallback method).
+    NcmContentInfo *program_content = titleGetContentInfoByTypeAndIdOffset(title_info, NcmContentType_Program, 0);
+    NcmContentInfo *data_content = titleGetContentInfoByTypeAndIdOffset(title_info, NcmContentType_Data, 0);
+    NcmContentInfo *nacp_content = titleGetContentInfoByTypeAndIdOffset(title_info, NcmContentType_Control, 0);
+    NcmContentInfo *meta_content = titleGetContentInfoByTypeAndIdOffset(title_info, NcmContentType_Meta, 0);
 
-    Ticket tik = {0}; // Rights ID, Encrypted Title Key, Decrypted Title Key.
+    Ticket tik = {0};
 
     ProgramInfoContext program_info_ctx = {0};
     NsoContext *nso_ctx = NULL;
@@ -3435,10 +3092,9 @@ static bool titleGenerateCsvTitleRecordFromTitleInfo(char **csv_buf, size_t *csv
     char *sdk_version = NULL, build_id[SHA256_HASH_STR_SIZE] = {0}, *display_version = NULL, *bcat_passphrase = NULL;
     bool use_tik = false, success = false;
 
-    /* Process Program NCA. */
     if (!program_content) goto process_data_nca;
 
-    if (!ncaInitializeContext(nca_ctx, title_info->storage_id, hfs_partition_type, &(title_info->meta_key), program_content, &tik)) // Ticket is implicitly initialized here.
+    if (!ncaInitializeContext(nca_ctx, title_info->storage_id, hfs_partition_type, &(title_info->meta_key), program_content, &tik))
     {
         LOG_MSG_WARNING("Failed to initialize NCA context for Program NCA from %016lX!", title_info->meta_key.id);
         goto process_data_nca;
@@ -3453,41 +3109,33 @@ static bool titleGenerateCsvTitleRecordFromTitleInfo(char **csv_buf, size_t *csv
     nso_ctx = programInfoGetNsoContextByFilename(&program_info_ctx, "main");
     if (!nso_ctx)
     {
-        // We should never get here.
         LOG_MSG_WARNING("Failed to locate \"main\" NSO binary within ExeFS section in Program NCA from %016lX!", title_info->meta_key.id);
         goto process_data_nca;
     }
 
-    /* Get SDK Version string. */
     sdk_version = titleGenerateFormattedSdkVersionStringFromNso(nso_ctx);
     if (!sdk_version) goto end;
 
-    /* Generate formatted Build ID string. */
     utilsGenerateHexString(build_id, sizeof(build_id), nso_ctx->nso_header.module_id, sizeof(nso_ctx->nso_header.module_id), false);
 
 process_data_nca:
-    /* Process Data NCA. */
     if (!data_content || sdk_version) goto process_control_nca;
 
-    if (!ncaInitializeContext(nca_ctx, title_info->storage_id, hfs_partition_type, &(title_info->meta_key), data_content, &tik)) // Ticket is implicitly initialized here.
+    if (!ncaInitializeContext(nca_ctx, title_info->storage_id, hfs_partition_type, &(title_info->meta_key), data_content, &tik))
     {
         LOG_MSG_WARNING("Failed to initialize NCA context for Data NCA from %016lX!", title_info->meta_key.id);
         goto process_control_nca;
     }
 
-    /* Get SDK Version string. */
     sdk_version = titleGenerateFormattedSdkVersionStringFromNcaHeader(&(nca_ctx->header));
     if (!sdk_version) goto end;
 
 process_control_nca:
-    /* Process Control NCA. */
     if (nacp_content)
     {
-        /* Retrieve the Display Version and BCAT Passphrase strings. */
         (void)titleGetApplicationControlPropertyParams(title_info, nca_ctx, &display_version, &bcat_passphrase);
     }
 
-    /* Process Meta NCA. */
     if (!meta_content || sdk_version) goto gen_title_rec;
 
     if (!ncaInitializeContext(nca_ctx, title_info->storage_id, hfs_partition_type, &(title_info->meta_key), meta_content, &tik))
@@ -3496,22 +3144,18 @@ process_control_nca:
         goto gen_title_rec;
     }
 
-    /* Get SDK Version string. */
     sdk_version = titleGenerateFormattedSdkVersionStringFromNcaHeader(&(nca_ctx->header));
     if (!sdk_version) goto end;
 
 gen_title_rec:
-    /* Check if we can use the ticket data. */
     use_tik = tikIsValidTicket(&tik);
 
-    /* Append title name to output CSV buffer. */
     if (!utilsAppendFormattedStringToBuffer(csv_buf, csv_buf_size, escaped_title_name ? "\"%s\"," : "%s,", title_name))
     {
         LOG_MSG_ERROR("Failed to append title name for %016lX!", title_info->meta_key.id);
         goto end;
     }
 
-    /* Append title record to output CSV buffer. */
     if (!utilsAppendFormattedStringToBuffer(csv_buf, csv_buf_size, "%s,%016lX,%u,%s,%s,%u,%s (%lu bytes),%s,%s,%s,%s,%s,%s\r\n", titleGetNcmContentMetaTypeName(title_info->meta_key.type), title_info->meta_key.id, \
                                                                                                                                  title_info->version.value, display_version ? display_version : "N/A", \
                                                                                                                                  titleGetNcmStorageIdName(title_info->storage_id),  title_info->content_count, \
@@ -3520,7 +3164,6 @@ gen_title_rec:
                                                                                                                                  use_tik ? tik.rights_id_str : "N/A", use_tik ? tik.enc_titlekey_str : "N/A", \
                                                                                                                                  use_tik ? tik.dec_titlekey_str : "N/A")) LOG_MSG_ERROR("Failed to append title record for %016lX!", title_info->meta_key.id);
 
-    /* Update flag. */
     success = true;
 
 end:
@@ -3546,10 +3189,8 @@ static char *titleGenerateFormattedSdkVersionStringFromNso(const NsoContext *nso
 
     if (nso_ctx->nnsdk_version)
     {
-        /* Use the nnSdk version section from the main NSO binary to generate the formatted SDK Version string. */
         utilsAppendFormattedStringToBuffer(&sdk_version, &sdk_version_size, "%u.%u.%u (%s NSO nnSdk section)", nso_ctx->nnsdk_version->major, nso_ctx->nnsdk_version->minor, nso_ctx->nnsdk_version->micro, nso_ctx->nso_filename);
     } else {
-        /* Fallback to the SdkAddOnVersion area from the NCA header. */
         sdk_version = titleGenerateFormattedSdkVersionStringFromNcaHeader(&(nso_ctx->pfs_ctx->nca_fs_ctx->nca_ctx->header));
     }
 
@@ -3586,10 +3227,8 @@ static bool titleCreateGameCardInfoThread(void)
 
 static void titleDestroyGameCardInfoThread(void)
 {
-    /* Signal the exit event to terminate the gamecard title info thread. */
     ueventSignal(&g_titleGameCardInfoThreadExitEvent);
 
-    /* Wait for the gamecard title info thread to exit. */
     utilsJoinThread(&g_titleGameCardInfoThread);
 }
 
@@ -3605,34 +3244,25 @@ static void titleGameCardInfoThreadFunc(void *arg)
 
     while(true)
     {
-        /* Wait until an event is triggered. */
         rc = waitMulti(&idx, -1, gamecard_status_event_waiter, exit_event_waiter);
         if (R_FAILED(rc)) continue;
 
-        /* Exit event triggered. */
         if (idx == 1) break;
 
-        /* Update gamecard title info. */
         SCOPED_LOCK(&g_titleMutex)
         {
-            /* Refresh gamecard-storage-specific data. */
             g_titleGameCardInfoUpdated = titleRefreshGameCardTitleInfo();
 
-            /* Generate gamecard application metadata array. */
             titleGenerateGameCardApplicationMetadataArray();
 
-            /* Generate gamecard file names. */
             titleGenerateGameCardFileNames();
 
-            /* Generate filtered user application metadata pointer array. */
             if (g_titleGameCardInfoUpdated) titleGenerateFilteredApplicationMetadataPointerArray(false);
         }
     }
 
-    /* Update gamecard flags. */
     g_titleGameCardAvailable = g_titleGameCardInfoUpdated = false;
 
-    /* Free gamecard file names. */
     titleFreeGameCardFileNames();
 
     threadExit();
@@ -3642,7 +3272,6 @@ static bool titleRefreshGameCardTitleInfo(void)
 {
     bool status = false, success = false, cleanup = true;
 
-    /* Retrieve current gamecard status. */
     status = (gamecardGetStatus() == GameCardStatus_InsertedAndInfoLoaded);
     if (status == g_titleGameCardAvailable || !status)
     {
@@ -3650,11 +3279,8 @@ static bool titleRefreshGameCardTitleInfo(void)
         goto end;
     }
 
-    /* Initialize gamecard title storage. */
     if (!titleInitializeTitleStorage(NcmStorageId_GameCard))
     {
-        /* Try to initialize the gamecard title storage manually. */
-        /* Especially useful for Kiosk / Quest gamecards. */
         if (!titleInitializeGameCardTitleStorageByHashFileSystem(HashFileSystemPartitionType_Secure))
         {
             LOG_MSG_ERROR("Failed to initialize gamecard title storage!");
@@ -3662,25 +3288,18 @@ static bool titleRefreshGameCardTitleInfo(void)
         }
     }
 
-    /* Initialize TitleApplicationMetadata pointers in TitleInfo elements within our gamecard title storage. */
     titleInitializeApplicationMetadataPointersWithinTitleStorage(NcmStorageId_GameCard);
 
-    /* Flush title cache file. */
     nxtcFlushCacheFile();
 
-    /* Update linked lists for user applications, patches and add-on contents. */
-    /* This will take care of orphan titles we might now have application metadata for. */
     titleUpdateTitleInfoLinkedLists();
 
-    /* Update flags. */
     success = true;
     cleanup = false;
 
 end:
-    /* Update gamecard status. */
     g_titleGameCardAvailable = status;
 
-    /* Close gamecard title storage, if needed. */
     if (cleanup) titleCloseTitleStorage(NcmStorageId_GameCard);
 
     return success;
@@ -3693,7 +3312,6 @@ static void titleGenerateGameCardApplicationMetadataArray(void)
     u32 title_count = title_storage->title_count;
     TitleGameCardApplicationMetadata *tmp_gc_app_metadata = NULL;
 
-    /* Free gamecard application metadata array. */
     if (g_titleGameCardApplicationMetadata)
     {
         free(g_titleGameCardApplicationMetadata);
@@ -3702,34 +3320,28 @@ static void titleGenerateGameCardApplicationMetadataArray(void)
 
     g_titleGameCardApplicationMetadataCount = 0;
 
-    /* Make sure we actually have gamecard TitleInfo entries we can work with. */
     if (!titles || !title_count)
     {
         LOG_MSG_ERROR("No gamecard TitleInfo entries available!");
         return;
     }
 
-    /* Loop through our gamecard TitleInfo entries. */
     LOG_MSG_DEBUG("Retrieving gamecard application metadata (%u title[s])...", title_count);
 
     for(u32 i = 0; i < title_count; i++)
     {
-        /* Skip current entry if it's not a user application. */
         TitleInfo *app_info = titles[i], *patch_info = NULL;
         if (!app_info || app_info->meta_key.type != NcmContentMetaType_Application) continue;
 
-        /* Don't proceed any further if, for some reason, we were unable to retrieve any metadata for this application. */
         if (!app_info->app_metadata)
         {
             LOG_MSG_WARNING("No application metadata record available for %016lX!", app_info->meta_key.id);
             continue;
         }
 
-        /* Get the latest available update for this user application within the inserted gamecard. */
         patch_info = titleGetLatestAvailablePatchForUserTitle(NcmStorageId_GameCard, app_info);
         u32 app_version = (patch_info ? patch_info->meta_key.version : app_info->meta_key.version);
 
-        /* Count DLCs available for this application in the inserted gamecard. */
         u32 dlc_count = 0;
         for(u32 j = 0; j < title_count; j++)
         {
@@ -3742,7 +3354,6 @@ static void titleGenerateGameCardApplicationMetadataArray(void)
             dlc_count++;
         }
 
-        /* Reallocate application metadata pointer array. */
         tmp_gc_app_metadata = realloc(g_titleGameCardApplicationMetadata, (g_titleGameCardApplicationMetadataCount + 1) * sizeof(TitleGameCardApplicationMetadata));
         if (!tmp_gc_app_metadata)
         {
@@ -3757,7 +3368,6 @@ static void titleGenerateGameCardApplicationMetadataArray(void)
 
         g_titleGameCardApplicationMetadata = tmp_gc_app_metadata;
 
-        /* Fill current entry and increase counter. */
         tmp_gc_app_metadata = &(g_titleGameCardApplicationMetadata[g_titleGameCardApplicationMetadataCount++]);
         memset(tmp_gc_app_metadata, 0, sizeof(TitleGameCardApplicationMetadata));
         tmp_gc_app_metadata->app_metadata = app_info->app_metadata;
@@ -3765,7 +3375,6 @@ static void titleGenerateGameCardApplicationMetadataArray(void)
         tmp_gc_app_metadata->version.value = app_version;
         tmp_gc_app_metadata->dlc_count = dlc_count;
 
-        /* Try to retrieve the Display Version string. */
         char *version_str = NULL;
         if (titleGetApplicationControlPropertyParams(patch_info ? patch_info : app_info, NULL, &version_str, NULL) && version_str)
         {
@@ -3776,7 +3385,6 @@ static void titleGenerateGameCardApplicationMetadataArray(void)
 
     if (g_titleGameCardApplicationMetadata && g_titleGameCardApplicationMetadataCount)
     {
-        /* Sort title metadata entries by name. */
         if (g_titleGameCardApplicationMetadataCount > 1) qsort(g_titleGameCardApplicationMetadata, g_titleGameCardApplicationMetadataCount, sizeof(TitleGameCardApplicationMetadata),
                                                                &titleGameCardApplicationMetadataSortFunction);
     } else {
@@ -3822,17 +3430,13 @@ static char *_titleGenerateGameCardFileName(TitleNamingConvention naming_convent
 
     LOG_MSG_DEBUG("Generating %s gamecard filename...", naming_convention == TitleNamingConvention_Full ? "full" : "ID and version");
 
-    /* Check if we don't have any gamecard application metadata records we can work with. */
-    /* This is especially true for Kiosk / Quest gamecards. */
     if (!g_titleGameCardApplicationMetadata || !g_titleGameCardApplicationMetadataCount) goto fallback;
 
-    /* Loop through our gamecard application metadata entries. */
     for(u32 i = 0; i < g_titleGameCardApplicationMetadataCount; i++)
     {
         const TitleGameCardApplicationMetadata *cur_gc_app_metadata = &(g_titleGameCardApplicationMetadata[i]);
         const TitleApplicationMetadata *cur_app_metadata = cur_gc_app_metadata->app_metadata;
 
-        /* Generate current user application name. */
         *app_name = '\0';
 
         if (naming_convention == TitleNamingConvention_Full)
@@ -3842,7 +3446,6 @@ static char *_titleGenerateGameCardFileName(TitleNamingConvention naming_convent
             app_name_len = strlen(app_name);
             snprintf(app_name + app_name_len, MAX_ELEMENTS(app_name) - app_name_len, "%s ", cur_app_metadata->name);
 
-            /* Append display version string if the inserted gamecard holds a patch for the current user application. */
             if (cur_gc_app_metadata->has_patch && cur_gc_app_metadata->display_version[0])
             {
                 app_name_len = strlen(app_name);
@@ -3859,7 +3462,6 @@ static char *_titleGenerateGameCardFileName(TitleNamingConvention naming_convent
             snprintf(app_name + app_name_len, MAX_ELEMENTS(app_name) - app_name_len, "%016lX_v%u", cur_app_metadata->title_id, cur_gc_app_metadata->version.value);
         }
 
-        /* Reallocate output buffer. */
         app_name_len = strlen(app_name);
 
         char *tmp_filename = realloc(filename, (cur_filename_len + app_name_len + 1) * sizeof(char));
@@ -3875,7 +3477,6 @@ static char *_titleGenerateGameCardFileName(TitleNamingConvention naming_convent
         filename = tmp_filename;
         tmp_filename = NULL;
 
-        /* Concatenate current user application name. */
         filename[cur_filename_len] = '\0';
         strcat(filename, app_name);
         cur_filename_len += app_name_len;
@@ -3886,7 +3487,6 @@ fallback:
     {
         LOG_MSG_ERROR("Error: the inserted gamecard doesn't hold any user applications!");
 
-        /* Fallback string if no applications can be found. */
         sprintf(app_name, "gamecard");
 
         if (gamecardGetHeader(&gc_header))

@@ -44,9 +44,6 @@
 #define ES_COMMON_TICKET_BIN_PATH                   "escommon:/" TIK_DB_SAVEFILE_STORAGE_PATH
 #define ES_PERSONALIZED_TICKET_BIN_PATH             "espersonalized:/" TIK_DB_SAVEFILE_STORAGE_PATH
 
-/* Type definitions. */
-
-/// Used to parse ticket_list.bin entries.
 typedef struct {
     FsRightsId rights_id;
     u64 ticket_id;
@@ -56,45 +53,36 @@ typedef struct {
 
 NXDT_ASSERT(TikListEntry, 0x20);
 
-/// Determines the type of volatile ticket derivation process to carry out.
-/// TODO: update whenever a new volatile ticket obfuscation method is discovered.
 typedef enum : u8 {
     TikVolatileTicketType_None         = 0,
-    TikVolatileTicketType_Since900NUP  = 1, ///< 9.0.0 - 20.5.0.
-    TikVolatileTicketType_Since2100NUP = 2, ///< 21.0.0+.
-    TikVolatileTicketType_Count        = 3  ///< Total values supported by this enum.
+    TikVolatileTicketType_Since900NUP  = 1,
+    TikVolatileTicketType_Since2100NUP = 2,
+    TikVolatileTicketType_Count        = 3
 } TikVolatileTicketType;
 
-/// HOS 9.0.0+ CTR key entry in ES .data segment. Used to store CTR key/IV data for encrypted volatile tickets in ticket.bin and/or encrypted entries in ticket_list.bin.
-/// This is always stored in pairs. The first entry holds the key/IV for the encrypted volatile ticket, while the second entry holds the key/IV for the encrypted entry in ticket_list.bin.
-/// First index in this list is always 0.
 typedef struct {
-    u32 idx;                    ///< Entry index.
-    u8 key[AES_128_KEY_SIZE];   ///< AES-128-CTR key. Randomly generated.
-    u8 ctr[AES_128_KEY_SIZE];   ///< AES-128-CTR counter/IV. Always zeroed out.
+    u32 idx;
+    u8 key[AES_128_KEY_SIZE];
+    u8 ctr[AES_128_KEY_SIZE];
 } TikEsCtrKeyEntry9x;
 
 NXDT_ASSERT(TikEsCtrKeyEntry9x, 0x24);
 
-/// Lookup pattern for TikEsCtrKeyEntry9x.
 typedef struct {
-    u32 idx1;                           ///< Always set to 0 (first entry).
+    u32 idx1;
     u8 ctrdata[AES_128_KEY_SIZE * 2];
-    u32 idx2;                           ///< Always set to 1 (second entry).
+    u32 idx2;
 } TikEsCtrKeyPattern9x;
 
 NXDT_ASSERT(TikEsCtrKeyPattern9x, 0x28);
 
-/// HOS 21.0.0+ CTR key entry in ES .data segment. Used to store CTR key/IV data for encrypted volatile tickets in ticket.bin and/or encrypted entries in ticket_list.bin.
 typedef struct {
-    u8 path_hash[SHA256_HASH_SIZE]; ///< Path to file inside a specific ES savedata file that holds the encrypted data.
-    u8 key[AES_128_KEY_SIZE];       ///< AES-128-CTR key. Randomly generated.
-    u8 ctr[AES_128_KEY_SIZE];       ///< AES-128-CTR counter/IV. Randomly generated.
+    u8 path_hash[SHA256_HASH_SIZE];
+    u8 key[AES_128_KEY_SIZE];
+    u8 ctr[AES_128_KEY_SIZE];
 } TikEsCtrKeyEntry21x;
 
 NXDT_ASSERT(TikEsCtrKeyEntry21x, 0x40);
-
-/* Global variables. */
 
 static Mutex g_esTikSaveMutex = 0;
 
@@ -119,8 +107,6 @@ static bool g_esCommonTicketBinPathHashCalculated = false;
 static const char *g_esPersonalizedTicketBinPath = ES_PERSONALIZED_TICKET_BIN_PATH;
 static u8 g_esPersonalizedTicketBinPathHash[SHA256_HASH_SIZE] = {0};
 static bool g_esPersonalizedTicketBinPathHashCalculated = false;
-
-/* Function prototypes. */
 
 static bool tikRetrieveTicketFromGameCardByRightsId(Ticket *dst, const FsRightsId *id);
 static bool tikRetrieveTicketFromEsSaveDataByRightsId(Ticket *dst, const FsRightsId *id);
@@ -161,7 +147,6 @@ bool tikRetrieveTicketByRightsId(Ticket *dst, const FsRightsId *id, NcaKeyGenera
 
     LOG_DATA_INFO(id->c, sizeof(id->c), "Input rights ID:");
 
-    /* Check if this ticket has already been retrieved. */
     tik_common_block = tikGetCommonBlockFromTicket(dst);
     if (tik_common_block && !memcmp(tik_common_block->rights_id.c, id->c, sizeof(id->c)))
     {
@@ -169,10 +154,8 @@ bool tikRetrieveTicketByRightsId(Ticket *dst, const FsRightsId *id, NcaKeyGenera
         goto end;
     }
 
-    /* Clear output ticket. */
     memset(dst, 0, sizeof(Ticket));
 
-    /* Validate the key generation field within the rights ID. */
     u8 key_gen_rid = id->c[0xF];
     bool old_key_gen = (key_generation < NcaKeyGeneration_Since301NUP);
 
@@ -182,10 +165,8 @@ bool tikRetrieveTicketByRightsId(Ticket *dst, const FsRightsId *id, NcaKeyGenera
         goto end;
     }
 
-    /* Update key generation field. */
     dst->key_generation = key_generation;
 
-    /* Retrieve ticket data. */
     if (use_gamecard)
     {
         tik_retrieved = tikRetrieveTicketFromGameCardByRightsId(dst, id);
@@ -199,24 +180,20 @@ bool tikRetrieveTicketByRightsId(Ticket *dst, const FsRightsId *id, NcaKeyGenera
         goto end;
     }
 
-    /* Fix tampered common ticket, if needed. */
     if (!tikFixTamperedCommonTicket(dst)) goto end;
 
-    /* Get encrypted titlekey. */
     if (!tikGetEncryptedTitleKey(dst))
     {
         LOG_MSG_ERROR("Unable to retrieve encrypted titlekey from ticket!");
         goto end;
     }
 
-    /* Get decrypted titlekey. */
     if (!(success = tikGetDecryptedTitleKey(dst->dec_titlekey, dst->enc_titlekey, dst->key_generation)))
     {
         LOG_MSG_ERROR("Unable to decrypt titlekey!");
         goto end;
     }
 
-    /* Generate hex strings. */
     tik_common_block = tikGetCommonBlockFromSignedTicketBlob(dst->data);
 
     utilsGenerateHexString(dst->enc_titlekey_str, sizeof(dst->enc_titlekey_str), dst->enc_titlekey, sizeof(dst->enc_titlekey), false);
@@ -248,7 +225,6 @@ bool tikConvertPersonalizedTicketToCommonTicket(Ticket *tik, u8 **out_raw_cert_c
         return false;
     }
 
-    /* Generate raw certificate chain for the new signature issuer (common). */
     dev_cert = (strstr(tik_common_block->issuer, TIK_DEV_CERT_ISSUER) != NULL);
     sprintf(cert_chain_issuer, "Root-CA%08X-%s", dev_cert ? 4 : 3, TIK_COMMON_CERT_NAME);
 
@@ -259,24 +235,19 @@ bool tikConvertPersonalizedTicketToCommonTicket(Ticket *tik, u8 **out_raw_cert_c
         return false;
     }
 
-    /* Wipe signature. */
     sig_type = signatureGetTypeFromSignedBlob(tik->data, false);
     signature = signatureGetSigFromSignedBlob(tik->data);
     signature_size = signatureGetSigSizeByType(sig_type);
     memset(signature, 0xFF, signature_size);
 
-    /* Change signature issuer. */
     memset(tik_common_block->issuer, 0, sizeof(tik_common_block->issuer));
     sprintf(tik_common_block->issuer, "%s", cert_chain_issuer);
 
-    /* Wipe the titlekey block and copy the encrypted titlekey to it. */
     memset(tik_common_block->titlekey_block, 0, sizeof(tik_common_block->titlekey_block));
     memcpy(tik_common_block->titlekey_block, tik->enc_titlekey, sizeof(tik->enc_titlekey));
 
-    /* Update ticket size. */
     tik->size = (signatureGetBlockSizeByType(sig_type) + sizeof(TikCommonBlock));
 
-    /* Update the rest of the ticket fields. */
     tik_common_block->titlekey_type = TikTitleKeyType_Common;
     tik_common_block->license_type = TikLicenseType_Permanent;
     tik_common_block->property_mask = TikPropertyMask_None;
@@ -292,7 +263,6 @@ bool tikConvertPersonalizedTicketToCommonTicket(Ticket *tik, u8 **out_raw_cert_c
 
     memset(tik->data + tik->size, 0, SIGNED_TIK_MAX_SIZE - tik->size);
 
-    /* Update output pointers. */
     if (out_raw_cert_chain)
     {
         *out_raw_cert_chain = raw_cert_chain;
@@ -320,28 +290,24 @@ static bool tikRetrieveTicketFromGameCardByRightsId(Ticket *dst, const FsRightsI
     utilsGenerateHexString(tik_filename, sizeof(tik_filename), id->c, sizeof(id->c), false);
     strcat(tik_filename, ".tik");
 
-    /* Get ticket entry info. */
     if (!gamecardGetHashFileSystemEntryInfoByName(HashFileSystemPartitionType_Secure, tik_filename, &tik_offset, &tik_size))
     {
         LOG_MSG_ERROR("Error retrieving offset and size for \"%s\" entry in secure hash FS partition!", tik_filename);
         goto end;
     }
 
-    /* Validate ticket size. */
     if (tik_size < SIGNED_TIK_MIN_SIZE || tik_size > SIGNED_TIK_MAX_SIZE)
     {
         LOG_MSG_ERROR("Invalid size for \"%s\"! (0x%lX).", tik_filename, tik_size);
         goto end;
     }
 
-    /* Read ticket data. */
     if (!gamecardReadStorage(dst->data, tik_size, tik_offset))
     {
         LOG_MSG_ERROR("Failed to read \"%s\" data from the inserted gamecard!", tik_filename);
         goto end;
     }
 
-    /* Get ticket type and size. */
     if (!(success = tikGetTicketTypeAndSize(dst->data, tik_size, &(dst->type), &(dst->size)))) LOG_MSG_ERROR("Unable to determine ticket type and size!");
 
 end:
@@ -368,14 +334,12 @@ static bool tikRetrieveTicketFromEsSaveDataByRightsId(Ticket *dst, const FsRight
 
     bool success = false;
 
-    /* Allocate memory to retrieve the ticket. */
     if (!(buf = malloc(buf_size)))
     {
         LOG_MSG_ERROR("Unable to allocate 0x%lX bytes block for temporary read buffer!", buf_size);
         goto end;
     }
 
-    /* Get titlekey type. */
     if (!tikGetTitleKeyTypeForRightsId(id, &titlekey_type))
     {
         LOG_MSG_ERROR("Unable to retrieve ticket titlekey type!");
@@ -386,45 +350,38 @@ static bool tikRetrieveTicketFromEsSaveDataByRightsId(Ticket *dst, const FsRight
     const char *tik_titlekey_type_str = g_tikTitleKeyTypeStrings[titlekey_type];
 #endif
 
-    /* Retrieve mount name for the eMMC BIS System partition. */
     if (!(mount_name = bisStorageGetMountNameByBisPartitionId(FsBisPartitionId_System)))
     {
         LOG_MSG_ERROR("Failed to mount eMMC BIS System partition!");
         goto end;
     }
 
-    /* Generate savefile path. */
     snprintf(savefile_path, sizeof(savefile_path), "%s:%s", mount_name, titlekey_type == TikTitleKeyType_Common ? TIK_COMMON_BIS_SYSTEM_SAVEFILE_PATH : TIK_PERSONALIZED_BIS_SYSTEM_SAVEFILE_PATH);
 
-    /* Open ES common/personalized system savefile. */
     if (!(save_ctx = save_open_savefile(savefile_path, 0)))
     {
         LOG_MSG_ERROR("Failed to open ES %s ticket system savefile!", tik_titlekey_type_str);
         goto end;
     }
 
-    /* Get ticket entry offset from ticket_list.bin. */
     if (!tikGetTicketEntryOffsetFromTicketList(save_ctx, buf, buf_size, id, titlekey_type, &ticket_offset))
     {
         LOG_MSG_ERROR("Unable to find an entry with a matching Rights ID in \"%s\" from ES %s ticket system save!", TIK_LIST_SAVEFILE_STORAGE_PATH, tik_titlekey_type_str);
         goto end;
     }
 
-    /* Get ticket entry from ticket.bin. */
     if (!tikRetrieveTicketEntryFromTicketBin(save_ctx, buf, buf_size, id, titlekey_type, ticket_offset))
     {
         LOG_MSG_ERROR("Unable to find a matching %s ticket entry for the provided Rights ID!", tik_titlekey_type_str);
         goto end;
     }
 
-    /* Get ticket type and size. */
     if (!(success = tikGetTicketTypeAndSize(buf, SIGNED_TIK_MAX_SIZE, &(dst->type), &(dst->size))))
     {
         LOG_MSG_ERROR("Unable to determine ticket type and size!");
         goto end;
     }
 
-    /* Copy ticket data. */
     memcpy(dst->data, buf, dst->size);
 
 end:
@@ -452,18 +409,15 @@ static bool tikFixTamperedCommonTicket(Ticket *tik)
         return false;
     }
 
-    /* Get ticket signature type. Also determine if it's a development ticket. */
     sig_type = signatureGetTypeFromSignedBlob(tik->data, false);
     dev_cert = (strstr(tik_common_block->issuer, TIK_DEV_CERT_ISSUER) != NULL);
 
-    /* Return right away if we're not dealing with a common ticket or if the signature type doesn't match RSA-2048 + SHA-256. */
     if (tik_common_block->titlekey_type != TikTitleKeyType_Common || sig_type != SignatureType_Rsa2048Sha256)
     {
         success = true;
         goto end;
     }
 
-    /* Make sure we're dealing with a tampered ticket by verifying its signature. */
     tik_data = (TikSigRsa2048*)tik->data;
     tik_common_block = &(tik_data->tik_common_block);
     hash_area_size = tikGetSignedTicketBlobHashAreaSize(tik->data);
@@ -476,9 +430,6 @@ static bool tikFixTamperedCommonTicket(Ticket *tik)
 
     LOG_MSG_DEBUG("Detected tampered common ticket!");
 
-    /* Nintendo didn't start putting the key generation value into the rights ID until HOS 3.0.1. */
-    /* Old custom tools used to wipe the key generation field and/or save its value into a different offset. */
-    /* We're gonna take care of that by setting the correct values where they need to go. */
     memset(tik_data->sig_block.signature, 0xFF, sizeof(tik_data->sig_block.signature));
     memset(tik_data->sig_block.padding, 0, sizeof(tik_data->sig_block.padding));
 
@@ -505,10 +456,8 @@ static bool tikFixTamperedCommonTicket(Ticket *tik)
     tik_common_block->sect_hdr_count = 0;
     tik_common_block->sect_hdr_entry_size = 0;
 
-    /* Update ticket size. */
     tik->size = sizeof(TikSigRsa2048);
 
-    /* Update return value. */
     success = true;
 
 end:
@@ -527,18 +476,15 @@ static bool tikVerifyRsa2048Sha256Signature(const TikCommonBlock *tik_common_blo
     const char *cert_name = (strrchr(tik_common_block->issuer, '-') + 1);
     const u8 *modulus = NULL, *public_exponent = NULL;
 
-    /* Get certificate for the ticket signature issuer. */
     if (!certRetrieveCertificateByName(&cert, cert_name))
     {
         LOG_MSG_ERROR("Failed to retrieve certificate for \"%s\".", cert_name);
         return false;
     }
 
-    /* Get certificate modulus and public exponent. */
     modulus = certGetPublicKeyFromCertificate(&cert);
     public_exponent = certGetPublicExponentFromCertificate(&cert);
 
-    /* Validate the ticket signature. */
     return rsa2048VerifySha256BasedPkcs1v15Signature(tik_common_block, hash_area_size, signature, modulus, public_exponent, CERT_RSA_PUB_EXP_SIZE);
 }
 
@@ -557,13 +503,10 @@ static bool tikGetEncryptedTitleKey(Ticket *tik)
     switch(tik_common_block->titlekey_type)
     {
         case TikTitleKeyType_Common:
-            /* No console-specific crypto used. Copy encrypted titlekey right away. */
             memcpy(tik->enc_titlekey, tik_common_block->titlekey_block, sizeof(tik->enc_titlekey));
             success = true;
             break;
         case TikTitleKeyType_Personalized:
-            /* The titlekey block is encrypted using RSA-OAEP with a console-specific RSA key. */
-            /* We have to perform a RSA-OAEP unwrap operation to get the encrypted titlekey. */
             success = keysDecryptRsaOaepWrappedTitleKey(tik_common_block->titlekey_block, tik->enc_titlekey);
             break;
         default:
@@ -610,14 +553,12 @@ static bool tikGetTitleKeyTypeForRightsId(const FsRightsId *id, TikTitleKeyType 
 
     for(TikTitleKeyType i = TikTitleKeyType_Common; i < TikTitleKeyType_Count; i++)
     {
-        /* Get all rights IDs for the current titlekey type. */
         if (!tikRetrieveRightsIdsByTitleKeyType(&rights_ids, &count, i == TikTitleKeyType_Personalized))
         {
             LOG_MSG_ERROR("Unable to retrieve %s rights IDs!", g_tikTitleKeyTypeStrings[i]);
             continue;
         }
 
-        /* Look for the provided rights ID. */
         for(u32 j = 0; j < count; j++)
         {
             if (!memcmp(rights_ids[j].c, id->c, sizeof(id->c)))
@@ -656,7 +597,6 @@ static bool tikRetrieveRightsIdsByTitleKeyType(FsRightsId **out, u32 *out_count,
     *out = NULL;
     *out_count = 0;
 
-    /* Get ticket count for the provided titlekey type. */
     rc = (personalized ? esCountPersonalizedTicket((s32*)&count) : esCountCommonTicket((s32*)&count));
     if (R_FAILED(rc))
     {
@@ -671,7 +611,6 @@ static bool tikRetrieveRightsIdsByTitleKeyType(FsRightsId **out, u32 *out_count,
         goto end;
     }
 
-    /* Allocate memory for our rights ID array. */
     rights_ids = calloc(count, sizeof(FsRightsId));
     if (!rights_ids)
     {
@@ -679,7 +618,6 @@ static bool tikRetrieveRightsIdsByTitleKeyType(FsRightsId **out, u32 *out_count,
         goto end;
     }
 
-    /* Get rights IDs from all tickets that match the provided titlekey type. */
     rc = (personalized ? esListPersonalizedTicket((s32*)&ids_written, rights_ids, (s32)count) : esListCommonTicket((s32*)&ids_written, rights_ids, (s32)count));
     success = (R_SUCCEEDED(rc) && ids_written);
     if (!success)
@@ -688,7 +626,6 @@ static bool tikRetrieveRightsIdsByTitleKeyType(FsRightsId **out, u32 *out_count,
         goto end;
     }
 
-    /* Update output values. */
     *out = rights_ids;
     *out_count = ids_written;
 
@@ -718,34 +655,28 @@ static bool tikGetTicketEntryOffsetFromTicketList(save_ctx_t *save_ctx, u8 *buf,
     const char *tik_titlekey_type_str = g_tikTitleKeyTypeStrings[titlekey_type];
 #endif
 
-    /* Get FAT storage info for the ticket_list.bin stored within the opened system savefile. */
     if (!save_get_fat_storage_from_file_entry_by_path(save_ctx, TIK_LIST_SAVEFILE_STORAGE_PATH, &fat_storage, &ticket_list_bin_size))
     {
         LOG_MSG_ERROR("Failed to locate \"%s\" in ES %s ticket system save!", TIK_LIST_SAVEFILE_STORAGE_PATH, tik_titlekey_type_str);
         goto end;
     }
 
-    /* Validate ticket_list.bin size. */
     if (ticket_list_bin_size < sizeof(TikListEntry) || (ticket_list_bin_size % sizeof(TikListEntry)) != 0)
     {
         LOG_MSG_ERROR("Invalid size for \"%s\" in ES %s ticket system save! (0x%lX).", TIK_LIST_SAVEFILE_STORAGE_PATH, tik_titlekey_type_str, ticket_list_bin_size);
         goto end;
     }
 
-    /* Look for an entry matching our rights ID in ticket_list.bin. */
     while(total_br < ticket_list_bin_size)
     {
-        /* Update chunk size, if needed. */
         if (buf_size > (ticket_list_bin_size - total_br)) buf_size = (ticket_list_bin_size - total_br);
 
-        /* Read current chunk. */
         if ((br = save_allocation_table_storage_read(&fat_storage, buf, total_br, buf_size)) != buf_size)
         {
             LOG_MSG_ERROR("Failed to read 0x%lX bytes chunk at offset 0x%lX from \"%s\" in ES %s ticket system save!", buf_size, total_br, TIK_LIST_SAVEFILE_STORAGE_PATH, tik_titlekey_type_str);
             break;
         }
 
-        /* Process individual ticket list entries. */
         for(u64 i = 0; i < buf_size; i += sizeof(TikListEntry))
         {
             if ((buf_size - i) < sizeof(TikListEntry)) break;
@@ -753,18 +684,15 @@ static bool tikGetTicketEntryOffsetFromTicketList(save_ctx_t *save_ctx, u8 *buf,
             u64 entry_offset = (total_br + i);
             TikListEntry *entry = (TikListEntry*)(buf + i);
 
-            /* Check if we found the last entry. */
             if (!memcmp(entry->rights_id.c, last_rights_id, sizeof(last_rights_id)))
             {
                 last_entry_found = true;
                 break;
             }
 
-            /* Check if this is the entry we're looking for. */
             if (!memcmp(entry->rights_id.c, id->c, sizeof(id->c)))
             {
-                /* Jackpot. */
-                *out_offset = (entry_offset << 5); /* (entry_offset / sizeof(TikListEntry)) * SIGNED_TIK_MAX_SIZE */
+                *out_offset = (entry_offset << 5);
                 success = true;
                 break;
             }
@@ -798,21 +726,18 @@ static bool tikRetrieveTicketEntryFromTicketBin(save_ctx_t *save_ctx, u8 *buf, u
     const char *tik_titlekey_type_str = g_tikTitleKeyTypeStrings[titlekey_type];
 #endif
 
-    /* Get FAT storage info for the ticket.bin stored within the opened system savefile. */
     if (!save_get_fat_storage_from_file_entry_by_path(save_ctx, TIK_DB_SAVEFILE_STORAGE_PATH, &fat_storage, &ticket_bin_size))
     {
         LOG_MSG_ERROR("Failed to locate \"%s\" in ES %s ticket system save!", TIK_DB_SAVEFILE_STORAGE_PATH, tik_titlekey_type_str);
         goto end;
     }
 
-    /* Validate ticket.bin size. */
     if (ticket_bin_size < SIGNED_TIK_MIN_SIZE || (ticket_bin_size % SIGNED_TIK_MAX_SIZE) != 0 || ticket_bin_size < (ticket_offset + SIGNED_TIK_MAX_SIZE))
     {
         LOG_MSG_ERROR("Invalid size for \"%s\" in ES %s ticket system save! (0x%lX).", TIK_DB_SAVEFILE_STORAGE_PATH, tik_titlekey_type_str, ticket_bin_size);
         goto end;
     }
 
-    /* Read ticket data. */
     if ((br = save_allocation_table_storage_read(&fat_storage, buf, ticket_offset, SIGNED_TIK_MAX_SIZE)) != SIGNED_TIK_MAX_SIZE)
     {
         LOG_MSG_ERROR("Failed to read 0x%X-byte long ticket at offset 0x%lX from \"%s\" in ES %s ticket system save!", SIGNED_TIK_MAX_SIZE, ticket_offset, TIK_DB_SAVEFILE_STORAGE_PATH, \
@@ -820,8 +745,6 @@ static bool tikRetrieveTicketEntryFromTicketBin(save_ctx_t *save_ctx, u8 *buf, u
         goto end;
     }
 
-    /* Check if we're dealing with a volatile (encrypted) ticket. */
-    /* If so, let's try to decrypt it. */
     tik_common_block = (tikIsPlaintextTicket(buf) ? tikGetCommonBlockFromSignedTicketBlob(buf) : tikDecryptVolatileTicket(buf, titlekey_type, ticket_offset));
     if (!tik_common_block)
     {
@@ -844,7 +767,6 @@ static bool tikRetrieveTicketEntryFromTicketBin(save_ctx_t *save_ctx, u8 *buf, u
         goto end;
     }
 
-    /* Check if the rights ID from the ticket common block matches the one we're looking for. */
     if (!(success = (memcmp(tik_common_block->rights_id.c, id->c, sizeof(id->c)) == 0))) LOG_MSG_ERROR("Retrieved ticket doesn't hold a matching Rights ID!");
 
 end:
@@ -861,15 +783,12 @@ static bool tikPrepareCtrContextFor9xVolatileTicket(Aes128CtrContext *out_ctr_ct
 
     u8 null_key[AES_128_KEY_SIZE] = {0}, ctr[AES_128_KEY_SIZE] = {0};
 
-    /* Check if the key indexes are valid. idx2 should always be equal to idx + 1. */
     TikEsCtrKeyPattern9x *pattern = (TikEsCtrKeyPattern9x*)(g_esMemoryLocation.data + es_mem_offset);
     if (pattern->idx2 != (pattern->idx1 + 1)) return false;
 
-    /* Make sure the key is not null and the CTR is. */
     TikEsCtrKeyEntry9x *key_entry = (TikEsCtrKeyEntry9x*)pattern;
     if (!memcmp(key_entry->key, null_key, sizeof(null_key)) || memcmp(key_entry->ctr, null_key, sizeof(null_key)) != 0) return false;
 
-    /* Initialize AES-128-CTR context using this data. Let the caller handle the actual decryption. */
     memset(out_ctr_ctx, 0, sizeof(Aes128CtrContext));
     aes128CtrInitializePartialCtr(ctr, key_entry->ctr, ticket_offset);
     aes128CtrContextCreate(out_ctr_ctx, key_entry->key, ctr);
@@ -888,17 +807,14 @@ static bool tikPrepareCtrContextFor21xVolatileTicket(Aes128CtrContext *out_ctr_c
 
     u8 null_key[AES_128_KEY_SIZE] = {0};
 
-    /* Make sure the path hashes have been calculated. */
     tikCalculate21xVolatileTicketPathHash(g_esCommonTicketBinPath, g_esCommonTicketBinPathHash, &g_esCommonTicketBinPathHashCalculated);
     tikCalculate21xVolatileTicketPathHash(g_esPersonalizedTicketBinPath, g_esPersonalizedTicketBinPathHash, &g_esPersonalizedTicketBinPathHashCalculated);
 
-    /* Check if we're dealing with a valid entry. Null keys and/or IVs are not allowed here. */
     TikEsCtrKeyEntry21x *key_entry = (TikEsCtrKeyEntry21x*)(g_esMemoryLocation.data + es_mem_offset);
     if ((titlekey_type == TikTitleKeyType_Common && memcmp(key_entry->path_hash, g_esCommonTicketBinPathHash, sizeof(g_esCommonTicketBinPathHash)) != 0) || \
         (titlekey_type == TikTitleKeyType_Personalized && memcmp(key_entry->path_hash, g_esPersonalizedTicketBinPathHash, sizeof(g_esPersonalizedTicketBinPathHash)) != 0) || \
         !memcmp(key_entry->key, null_key, sizeof(null_key)) || !memcmp(key_entry->ctr, null_key, sizeof(null_key))) return false;
 
-    /* Initialize AES-128-CTR context using this data. Let the caller handle the actual decryption. */
     memset(out_ctr_ctx, 0, sizeof(Aes128CtrContext));
     aes128CtrContextCreate(out_ctr_ctx, key_entry->key, key_entry->ctr);
 
@@ -921,7 +837,6 @@ static TikCommonBlock *tikDecryptVolatileTicket(u8 *buf, TikTitleKeyType titleke
         return NULL;
     }
 
-    /* Don't proceed if HOS version isn't at least 9.0.0. */
     if (!hosversionAtLeast(9, 0, 0))
     {
         LOG_MSG_ERROR("Unable to retrieve ES key entry for volatile tickets under HOS versions below 9.0.0!");
@@ -933,39 +848,30 @@ static TikCommonBlock *tikDecryptVolatileTicket(u8 *buf, TikTitleKeyType titleke
     u8 dec_tik[SIGNED_TIK_MAX_SIZE] = {0};
     TikCommonBlock *tik_common_block = NULL;
 
-    /* Determine volatile ticket type based on the installed HOS version. */
     volatile_tik_type = (hosversionAtLeast(21, 0, 0) ? TikVolatileTicketType_Since2100NUP : TikVolatileTicketType_Since900NUP);
 
-    /* Retrieve ES program memory. */
     if (!memRetrieveFullProgramMemory(&g_esMemoryLocation))
     {
         LOG_MSG_ERROR("Failed to retrieve ES program memory!");
         goto end;
     }
 
-    /* Retrieve the CTR key/IV from ES program memory in order to decrypt this ticket. */
     for(u64 i = 0; i < g_esMemoryLocation.data_size; i++)
     {
-        /* Don't proceed any further if there's not enough data left to process. */
         const size_t remaining = (g_esMemoryLocation.data_size - i);
         if ((volatile_tik_type == TikVolatileTicketType_Since2100NUP && remaining < sizeof(TikEsCtrKeyEntry21x)) || \
             (volatile_tik_type == TikVolatileTicketType_Since900NUP  && remaining < (sizeof(TikEsCtrKeyEntry9x) * 2))) break;
 
-        /* Prepare AES-128-CTR context based on our expected volatile ticket type. */
         bool proceed = (volatile_tik_type == TikVolatileTicketType_Since2100NUP ? tikPrepareCtrContextFor21xVolatileTicket(&ctr_ctx, i, titlekey_type) : \
                                                                                   tikPrepareCtrContextFor9xVolatileTicket(&ctr_ctx, i, ticket_offset));
         if (!proceed) continue;
 
-        /* Decrypt the ticket using the retrieved keydata. */
         aes128CtrCrypt(&ctr_ctx, dec_tik, buf, SIGNED_TIK_MAX_SIZE);
 
-        /* Check if we successfully decrypted this ticket. */
         if (tikIsPlaintextTicket(dec_tik))
         {
-            /* Copy plaintext ticket back to the input buffer. */
             memcpy(buf, dec_tik, SIGNED_TIK_MAX_SIZE);
 
-            /* Update output pointer. */
             tik_common_block = tikGetCommonBlockFromSignedTicketBlob(buf);
 
             break;
@@ -1006,7 +912,6 @@ static bool tikGetTicketTypeAndSize(void *data, u64 data_size, TikType *out_type
     TikType type = TikType_None;
     bool success = false;
 
-    /* Get signature type and signed ticket size. */
     sig_type = signatureGetTypeFromSignedBlob(data, false);
     signed_ticket_size = tikGetSignedTicketBlobSize(data);
 
@@ -1016,7 +921,6 @@ static bool tikGetTicketTypeAndSize(void *data, u64 data_size, TikType *out_type
         goto end;
     }
 
-    /* Determine ticket type. */
     switch(sig_type)
     {
         case SignatureType_Rsa4096Sha1:
@@ -1038,7 +942,6 @@ static bool tikGetTicketTypeAndSize(void *data, u64 data_size, TikType *out_type
             break;
     }
 
-    /* Update output. */
     success = (type > TikType_None && type < TikType_Count);
     if (success)
     {

@@ -28,9 +28,6 @@
 extern "C" {
 #endif
 
-/* Bogus functions for devoptab write operations -- all of these set errno to ENOSYS and return -1. */
-/* We don't provide support for relative directories, so chdir is discarded as well. */
-
 ssize_t rodev_write(struct _reent *r, void *fd, const char *ptr, size_t len);
 int     rodev_fstat(struct _reent *r, void *fd, struct stat *st);
 int     rodev_link(struct _reent *r, const char *existing, const char *newLink);
@@ -53,4 +50,4 @@ ssize_t rodev_readlink(struct _reent *r, const char *path, char *buf, size_t buf
 }
 #endif
 
-#endif /* __RO_DEV__ */
+#endif

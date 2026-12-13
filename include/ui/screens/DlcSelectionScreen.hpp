@@ -1,10 +1,3 @@
-/*
- * DlcSelectionScreen.hpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #pragma once
 
 #include "titles/TitleInfo.hpp"
@@ -19,8 +12,6 @@
 
 namespace nxextract::ui {
 
-/// Dedicated DLC selection screen supporting single/multi-select, select all/none,
-/// and per-DLC metadata (Title ID, version, size, RomFS/ExeFS availability).
 class DlcSelectionScreen : public brls::View {
   public:
     static constexpr unsigned kHeaderHeight = 76;
@@ -51,4 +42,4 @@ class DlcSelectionScreen : public brls::View {
     Footer* m_footer = nullptr;
 };
 
-} // namespace nxextract::ui
+}

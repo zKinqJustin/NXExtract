@@ -1,10 +1,3 @@
-/*
- * PathUtils.cpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #include "storage/PathUtils.hpp"
 
 #include <algorithm>
@@ -38,7 +31,7 @@ bool isReservedFatDeviceName(std::string_view name) {
     std::string upper;
     upper.reserve(name.size());
     for (char ch : name) {
-        if (ch == '.') break; // Strip extension when checking reserved stem
+        if (ch == '.') break;
         upper.push_back(static_cast<char>(std::toupper(static_cast<unsigned char>(ch))));
     }
 
@@ -54,7 +47,6 @@ bool isReservedFatDeviceName(std::string_view name) {
 size_t utf8SafeTruncateLength(std::string_view s, size_t maxBytes) {
     if (s.size() <= maxBytes) return s.size();
     size_t pos = maxBytes;
-    // Walk back over UTF-8 continuation bytes (10xxxxxx)
     while (pos > 0 && (static_cast<unsigned char>(s[pos]) & 0xC0) == 0x80) {
         --pos;
     }
@@ -70,7 +62,7 @@ void trimEdgeDotsAndSpaces(std::string& s) {
     }
 }
 
-} // namespace
+}
 
 std::string sanitizeSegment(std::string_view input, size_t maxBytes) {
     if (maxBytes == 0) maxBytes = 1;
@@ -111,7 +103,6 @@ std::string sanitizeSegment(std::string_view input, size_t maxBytes) {
 
     trimEdgeDotsAndSpaces(out);
 
-    // Prevent bare dot traversal or empty segments
     if (out.empty() || out == "." || out == "..") {
         out = "Untitled";
     }
@@ -201,7 +192,6 @@ std::string transliterateToAscii(std::string_view input) {
             continue;
         }
 
-        // Decode UTF-8 codepoint
         uint32_t cp = 0;
         size_t len = 1;
         if ((c & 0xE0) == 0xC0 && i + 1 < input.size()) {
@@ -222,7 +212,6 @@ std::string transliterateToAscii(std::string_view input) {
         i += len;
 
         switch (cp) {
-            // German / Latin accents (Pokémon -> Pokemon, Über -> Ueber, etc.)
             case 0x00C0: case 0x00C1: case 0x00C2: case 0x00C3: case 0x00C5: out.push_back('A'); break;
             case 0x00C4: out += "Ae"; break;
             case 0x00C6: out += "AE"; break;
@@ -248,14 +237,11 @@ std::string transliterateToAscii(std::string_view input) {
             case 0x00F9: case 0x00FA: case 0x00FB: out.push_back('u'); break;
             case 0x00FC: out += "ue"; break;
             case 0x00FD: case 0x00FF: out.push_back('y'); break;
-            // Typographic punctuation & spaces
             case 0x00A0: out.push_back(' '); break;
             case 0x2010: case 0x2011: case 0x2012: case 0x2013: case 0x2014: out.push_back('-'); break;
             case 0x2018: case 0x2019: out.push_back('\''); break;
             case 0x201C: case 0x201D: break;
-            // Trademark / Registered / Copyright symbols -> strip cleanly
             case 0x00A9: case 0x00AE: case 0x2122: break;
-            // Non-Latin glyphs (e.g. CJK/symbols): skip cleanly so top-level SD folders stay 100% ASCII
             default: break;
         }
     }
@@ -269,7 +255,6 @@ std::string makeGameFolderName(std::string_view gameName, uint64_t titleId, bool
 
     std::string asciiName = transliterateToAscii(gameName);
     std::string base = sanitizeSegment(asciiName, maxBaseBytes);
-    // If a title had only non-Latin characters (e.g. pure Japanese), include Title ID for uniqueness
     if (base == "Untitled") {
         return "Title " + formatTitleId(titleId);
     }
@@ -344,5 +329,4 @@ std::string formatDuration(uint64_t totalSeconds) {
     return std::string(buf);
 }
 
-} // namespace nxextract::storage
-
+}

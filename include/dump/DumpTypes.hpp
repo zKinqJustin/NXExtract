@@ -1,10 +1,3 @@
-/*
- * DumpTypes.hpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #pragma once
 
 #include "titles/TitleInfo.hpp"
@@ -60,11 +53,11 @@ enum class DumpPhase {
 struct DumpTaskItem {
     titles::ContentKind kind = titles::ContentKind::Base;
     uint64_t titleId = 0;
-    uint64_t baseAppId = 0;       // Parent application ID (needed for Update PatchRomFS)
+    uint64_t baseAppId = 0;
     uint32_t contentVersion = 0;
     uint32_t dlcIndex = 0;
-    std::string displayName;      // e.g., "Base Game", "Update", "DLC 001"
-    std::string relativeSubdir;   // e.g., "Base", "Update", "DLC/DLC 001 [0100...]"
+    std::string displayName;
+    std::string relativeSubdir;
     bool wantRomFs = true;
     bool wantExeFs = true;
     bool hasDataPatch = false;
@@ -87,7 +80,7 @@ struct DumpPlan {
     DumpMode mode = DumpMode::BaseOnly;
     FsAreaSelection areas;
 
-    std::string gameRootDir;      // e.g., "sdmc:/NXExtract/Mario Kart 8 Deluxe"
+    std::string gameRootDir;
     std::vector<DumpTaskItem> items;
     std::vector<PreSkippedEntry> preSkipped;
 };
@@ -108,9 +101,9 @@ struct DumpItemResult {
 struct DumpProgressSnapshot {
     DumpPhase phase = DumpPhase::Initializing;
     std::string gameName;
-    std::string currentContentLabel;   // e.g. "Base Game", "Update", "DLC 001"
-    std::string currentAreaLabel;      // "RomFS", "ExeFS", ""
-    std::string currentFile;           // Current relative file path
+    std::string currentContentLabel;
+    std::string currentAreaLabel;
+    std::string currentFile;
     std::string statusText;
 
     size_t currentItemIndex = 0;
@@ -163,4 +156,4 @@ const char* dumpPhaseLabel(DumpPhase phase);
 const char* dumpStageStatusLabel(DumpStageStatus status);
 const char* dumpModeLabel(DumpMode mode);
 
-} // namespace nxextract::dump
+}

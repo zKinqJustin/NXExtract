@@ -1,10 +1,3 @@
-/*
- * ExeFsDumper.cpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #include "dump/ExeFsDumper.hpp"
 #include "dump/AsyncSdWriter.hpp"
 #include "storage/PathUtils.hpp"
@@ -17,8 +10,8 @@
 namespace nxextract::dump {
 
 namespace {
-constexpr uint64_t kSdSpaceSafetyMargin = 16ULL * 1024ULL * 1024ULL; // 16 MiB
-} // namespace
+constexpr uint64_t kSdSpaceSafetyMargin = 16ULL * 1024ULL * 1024ULL;
+}
 
 AreaExtractionOutcome ExeFsDumper::extract(PartitionFileSystemContext* pfsCtx,
                                            const std::string& targetDir,
@@ -43,7 +36,6 @@ AreaExtractionOutcome ExeFsDumper::extract(PartitionFileSystemContext* pfsCtx,
         return outcome;
     }
 
-    // Check SD free space before writing
     uint64_t freeSpace = 0;
     if (storage::SdStorage::getFreeSpace(nullptr, &freeSpace)) {
         if (totalSize + kSdSpaceSafetyMargin > freeSpace) {
@@ -201,7 +193,6 @@ AreaExtractionOutcome ExeFsDumper::extract(PartitionFileSystemContext* pfsCtx,
         return outcome;
     }
 
-    // Final integrity check: verify exact file count and byte count
     if (outcome.filesWritten != entryCount || outcome.bytesWritten != totalSize) {
         outcome.errorMessage = "ExeFS-Verifikation fehlgeschlagen (geschrieben: " +
                                std::to_string(outcome.filesWritten) + "/" + std::to_string(entryCount) +
@@ -214,4 +205,4 @@ AreaExtractionOutcome ExeFsDumper::extract(PartitionFileSystemContext* pfsCtx,
     return outcome;
 }
 
-} // namespace nxextract::dump
+}

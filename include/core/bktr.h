@@ -32,7 +32,7 @@ extern "C" {
 #endif
 
 #define BKTR_NODE_HEADER_SIZE               0x10
-#define BKTR_NODE_SIZE                      0x4000                      /* Currently shared by all Bucket Tree storage types. */
+#define BKTR_NODE_SIZE                      0x4000
 #define BKTR_NODE_SIZE_MIN                  0x400
 #define BKTR_NODE_SIZE_MAX                  0x80000
 
@@ -50,28 +50,25 @@ extern "C" {
 
 #define BKTR_MAX_SUBSTORAGE_COUNT           2
 
-/// Used as the header for both BucketTreeOffsetNode and BucketTreeEntryNode.
 typedef struct {
-    u32 index;  ///< BucketTreeOffsetNode / BucketTreeEntryNode index.
-    u32 count;  ///< BucketTreeOffsetNode: BucketTreeEntryNode count. BucketTreeEntryNode: entry count.
-    u64 offset; ///< Usually represents a physical or virtual size.
+    u32 index;
+    u32 count;
+    u64 offset;
 } BucketTreeNodeHeader;
 
 NXDT_ASSERT(BucketTreeNodeHeader, BKTR_NODE_HEADER_SIZE);
 
-/// First segment of every BucketTreeTable.
 typedef struct {
     BucketTreeNodeHeader header;
-    u64 offsets[0x7FE];             ///< May represent virtual or physical offsets, depending on the storage type.
+    u64 offsets[0x7FE];
 } BucketTreeOffsetNode;
 
 NXDT_ASSERT(BucketTreeOffsetNode, BKTR_NODE_SIZE);
 
-/// IndirectStorage-related elements.
 typedef enum : u32 {
     BucketTreeIndirectStorageIndex_Original = 0,
     BucketTreeIndirectStorageIndex_Patch    = 1,
-    BucketTreeIndirectStorageIndex_Count    = 2     ///< Total values supported by this enum.
+    BucketTreeIndirectStorageIndex_Count    = 2
 } BucketTreeIndirectStorageIndex;
 
 #pragma pack(push, 1)
@@ -84,11 +81,10 @@ typedef struct {
 
 NXDT_ASSERT(BucketTreeIndirectStorageEntry, BKTR_INDIRECT_ENTRY_SIZE);
 
-/// AesCtrExStorage-related elements.
 typedef enum : u8 {
     BucketTreeAesCtrExStorageEncryption_Enabled  = 0,
     BucketTreeAesCtrExStorageEncryption_Disabled = 1,
-    BucketTreeAesCtrExStorageEncryption_Count    = 2    ///< Total values supported by this enum.
+    BucketTreeAesCtrExStorageEncryption_Count    = 2
 } BucketTreeAesCtrExStorageEncryption;
 
 typedef struct {
@@ -100,27 +96,25 @@ typedef struct {
 
 NXDT_ASSERT(BucketTreeAesCtrExStorageEntry, BKTR_AES_CTR_EX_ENTRY_SIZE);
 
-/// CompressedStorage-related elements.
 typedef enum : u8 {
     BucketTreeCompressedStorageCompressionType_None  = 0,
     BucketTreeCompressedStorageCompressionType_Zero  = 1,
     BucketTreeCompressedStorageCompressionType_2     = 2,
     BucketTreeCompressedStorageCompressionType_LZ4   = 3,
-    BucketTreeCompressedStorageCompressionType_Count = 4    ///< Total values supported by this enum.
+    BucketTreeCompressedStorageCompressionType_Count = 4
 } BucketTreeCompressedStorageCompressionType;
 
 typedef struct {
     s64 virtual_offset;
-    s64 physical_offset;                                            ///< Must be aligned to BKTR_COMPRESSION_PHYS_ALIGNMENT.
+    s64 physical_offset;
     BucketTreeCompressedStorageCompressionType compression_type;
-    s8 compression_level;                                           ///< Must be within the range [BKTR_COMPRESSION_LEVEL_MIN, BKTR_COMPRESSION_LEVEL_MAX].
+    s8 compression_level;
     u8 reserved[0x2];
-    u32 physical_size;                                              ///< Compressed data size.
+    u32 physical_size;
 } BucketTreeCompressedStorageEntry;
 
 NXDT_ASSERT(BucketTreeCompressedStorageEntry, BKTR_COMPRESSED_ENTRY_SIZE);
 
-/// Second segment of every BucketTreeTable. At least one entry node must be available.
 typedef struct {
     BucketTreeNodeHeader header;
     union {
@@ -137,80 +131,62 @@ NXDT_ASSERT(BucketTreeEntryNode, BKTR_NODE_SIZE);
 
 typedef struct {
     BucketTreeOffsetNode offset_node;
-    BucketTreeEntryNode entry_nodes[];  ///< Number of nodes can be retrieved from offset_node.header.count.
+    BucketTreeEntryNode entry_nodes[];
 } BucketTreeTable;
 
 NXDT_ASSERT(BucketTreeTable, BKTR_NODE_SIZE);
 
 typedef enum : u8 {
-    BucketTreeStorageType_Indirect   = 0,   ///< Uses two substorages: index 0 (points to the base NCA) and index 1 (AesCtrEx storage).
-                                            ///< All reads within storage index 0 use the calculated physical offsets for data decryption.
-    BucketTreeStorageType_AesCtrEx   = 1,   ///< Used as storage index 1 for BucketTreeStorageType_Indirect.
-    BucketTreeStorageType_Compressed = 2,   ///< Uses LZ4-compressed sections. If available, this is always the outmost storage type for any NCA. May be used by all title types.
-    BucketTreeStorageType_Sparse     = 3,   ///< BucketTreeStorageType_Indirect with a twist. Storage index 0 points to the same NCA, and uses virtual offsets for data decryption.
-                                            ///< Zero-filled output is used for any reads within storage index 1.
-    BucketTreeStorageType_Count      = 4    ///< Total values supported by this enum.
+    BucketTreeStorageType_Indirect   = 0,
+    BucketTreeStorageType_AesCtrEx   = 1,
+    BucketTreeStorageType_Compressed = 2,
+    BucketTreeStorageType_Sparse     = 3,
+    BucketTreeStorageType_Count      = 4
 } BucketTreeStorageType;
 
 typedef enum : u8 {
-    BucketTreeSubStorageType_Regular    = 0,    ///< Body storage with None, XTS or CTR crypto. Most common substorage type, used in all title types.
-                                                ///< May be used as substorage for all other BucketTreeStorage types.
-    BucketTreeSubStorageType_Indirect   = 1,    ///< Indirect storage. Only used in patches. May be used as substorage for BucketTreeStorageType_Compressed only.
-    BucketTreeSubStorageType_AesCtrEx   = 2,    ///< AesCtrEx storage. Only used in patches. Must be used as substorage #1 for BucketTreeStorageType_Indirect.
-    BucketTreeSubStorageType_Sparse     = 3,    ///< Sparse storage with CTR crypto, using virtual offsets as lower CTR IVs. Only used in base applications.
-                                                ///< May be used as substorage for BucketTreeStorageType_Compressed or BucketTreeStorageType_Indirect (#0).
-    BucketTreeSubStorageType_Count      = 4     ///< Total values supported by this enum.
+    BucketTreeSubStorageType_Regular    = 0,
+    BucketTreeSubStorageType_Indirect   = 1,
+    BucketTreeSubStorageType_AesCtrEx   = 2,
+    BucketTreeSubStorageType_Sparse     = 3,
+    BucketTreeSubStorageType_Count      = 4
 } BucketTreeSubStorageType;
 
-// Forward declaration for BucketTreeSubStorage.
 typedef struct _BucketTreeContext BucketTreeContext;
 
 typedef struct {
-    u8 index;                           ///< Substorage index.
-    NcaFsSectionContext *nca_fs_ctx;    ///< NCA FS section context. Used to perform operations on the target NCA.
+    u8 index;
+    NcaFsSectionContext *nca_fs_ctx;
     BucketTreeSubStorageType type;
-    BucketTreeContext *bktr_ctx;        ///< BucketTreeContext related to this storage. Only used if type > BucketTreeSubStorageType_Regular.
+    BucketTreeContext *bktr_ctx;
 } BucketTreeSubStorage;
 
 struct _BucketTreeContext {
-    NcaFsSectionContext *nca_fs_ctx;                                ///< NCA FS section context. Used to perform operations on the target NCA.
+    NcaFsSectionContext *nca_fs_ctx;
     BucketTreeStorageType storage_type;
-    BucketTreeTable *storage_table;                                 ///< Pointer to the dynamically allocated Bucket Tree Table for this storage.
-    u64 node_size;                                                  ///< Node size for this type of Bucket Tree storage.
-    u64 entry_size;                                                 ///< Size of each individual entry within BucketTreeEntryNode.
-    u32 offset_count;                                               ///< Number of offsets available within each BucketTreeOffsetNode for this storage.
-    u32 entry_set_count;                                            ///< Number of BucketTreeEntryNode elements available in this storage.
-    u64 node_storage_size;                                          ///< Offset node segment size within 'storage_table'.
-    u64 entry_storage_size;                                         ///< Entry node segment size within 'storage_table'.
-    u64 start_offset;                                               ///< Virtual storage start offset.
-    u64 end_offset;                                                 ///< Virtual storage end offset.
-    BucketTreeSubStorage substorages[BKTR_MAX_SUBSTORAGE_COUNT];    ///< Substorages required for this BucketTree storage. May be set after initializing this context.
+    BucketTreeTable *storage_table;
+    u64 node_size;
+    u64 entry_size;
+    u32 offset_count;
+    u32 entry_set_count;
+    u64 node_storage_size;
+    u64 entry_storage_size;
+    u64 start_offset;
+    u64 end_offset;
+    BucketTreeSubStorage substorages[BKTR_MAX_SUBSTORAGE_COUNT];
 };
 
-/// Initializes a Bucket Tree context using the provided NCA FS section context and a storage type.
-/// 'storage_type' may only be BucketTreeStorageType_Indirect, BucketTreeStorageType_AesCtrEx or BucketTreeStorageType_Sparse.
 bool bktrInitializeContext(BucketTreeContext *out, NcaFsSectionContext *nca_fs_ctx, BucketTreeStorageType storage_type);
 
-/// Initializes a Bucket Tree context with type BucketTreeStorageType_Compressed using the provided BucketTreeSubStorage.
 bool bktrInitializeCompressedStorageContext(BucketTreeContext *out, BucketTreeSubStorage *substorage);
 
-/// Sets a BucketTreeSubStorageType_Regular substorage at index 0 in the provided BucketTreeContext.
-/// The storage type from the provided BucketTreeContext may only be BucketTreeStorageType_Indirect, BucketTreeStorageType_AesCtrEx or BucketTreeStorageType_Sparse.
 bool bktrSetRegularSubStorage(BucketTreeContext *ctx, NcaFsSectionContext *nca_fs_ctx);
 
-/// Sets a BucketTreeSubStorage at the provided index within the parent BucketTreeContext using a previously initialized child BucketTreeContext.
-/// The storage type from the provided parent BucketTreeContext may only be BucketTreeStorageType_Indirect.
-/// The storage type from the provided child BucketTreeContext may only be BucketTreeStorageType_AesCtrEx (#1) or BucketTreeStorageType_Sparse (#0).
 bool bktrSetBucketTreeSubStorage(BucketTreeContext *parent_ctx, BucketTreeContext *child_ctx, u8 substorage_index);
 
-/// Reads data from a Bucket Tree storage using a previously initialized BucketTreeContext.
 bool bktrReadStorage(BucketTreeContext *ctx, void *out, u64 read_size, u64 offset);
 
-/// Checks if the provided block extents are within the provided BucketTreeContext's Indirect Storage.
-/// The storage type from the provided BucketTreeContext may only be BucketTreeStorageType_Indirect or BucketTreeStorageType_Compressed (with an underlying Indirect substorage).
 bool bktrIsBlockWithinIndirectStorageRange(BucketTreeContext *ctx, u64 offset, u64 size, bool *out);
-
-/// Helper inline functions.
 
 NX_INLINE void bktrFreeContext(BucketTreeContext *ctx)
 {
@@ -246,4 +222,4 @@ NX_INLINE bool bktrIsValidSubStorage(const BucketTreeSubStorage *substorage)
 }
 #endif
 
-#endif /* __BKTR_H__ */
+#endif

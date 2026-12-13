@@ -23,8 +23,6 @@
 #include <core/nacp.h>
 #include <core/title.h>
 
-/* Helper macros. */
-
 #define NACP_TITLE_COMPRESSED_BLOB_ZLIB_WBITS                                                   -15
 
 #define NACP_ADD_FMT_STR_T1(fmt, ...)                                                           utilsAppendFormattedStringToBuffer(&xml_buf, &xml_buf_size, fmt, ##__VA_ARGS__)
@@ -42,11 +40,7 @@
 #define NACP_ADD_U64(tag_name, value, hex, prefix)                                              nacpAddU64FieldToAuthoringToolXml(&xml_buf, &xml_buf_size, tag_name, value, hex, \
                                                                                                                                   prefix)
 
-/* Type definitions. */
-
-typedef const char *(*NacpStringFunction)(u8 value);    /* Used while adding fields to the AuthoringTool-like XML. */
-
-/* Global variables. */
+typedef const char *(*NacpStringFunction)(u8 value);
 
 static const char *g_unknownString = "Unknown";
 
@@ -237,8 +231,6 @@ static const char *g_nacpAlbumFileExportStrings[NacpAlbumFileExport_Count] = {
     "Deny"
 };
 
-/* Function prototypes. */
-
 static bool nacpDecompressTitleBlock(NacpContext *nacp_ctx);
 
 NX_INLINE bool nacpCheckBitflagField(const void *flag, u8 flag_bitcount, u8 idx);
@@ -267,82 +259,64 @@ bool nacpInitializeContext(NacpContext *out, NcaContext *nca_ctx)
 
     bool success = false;
 
-    /* Free output context beforehand. */
     nacpFreeContext(out);
 
-    /* Initialize RomFS context. */
     if (!romfsInitializeContext(&(out->romfs_ctx), &(nca_ctx->fs_ctx[0]), NULL))
     {
         LOG_MSG_ERROR("Failed to initialize RomFS context!");
         goto end;
     }
 
-    /* Retrieve RomFS file entry for 'control.nacp'. */
     if (!(out->romfs_file_entry = romfsGetFileEntryByPath(&(out->romfs_ctx), "/control.nacp")))
     {
         LOG_MSG_ERROR("Failed to retrieve file entry for \"control.nacp\" from RomFS!");
         goto end;
     }
 
-    //LOG_MSG_INFO("Found 'control.nacp' entry in Control NCA \"%s\".", nca_ctx->content_id_str);
-
-    /* Verify NACP size. */
     if (out->romfs_file_entry->size != sizeof(NsApplicationControlProperty))
     {
         LOG_MSG_ERROR("Invalid NACP size!");
         goto end;
     }
 
-    /* Allocate memory for the NACP data. */
     if (!(out->data = malloc(sizeof(NsApplicationControlProperty))))
     {
         LOG_MSG_ERROR("Failed to allocate memory for the NACP data!");
         goto end;
     }
 
-    /* Read NACP data into memory buffer. */
     if (!romfsReadFileEntryData(&(out->romfs_ctx), out->romfs_file_entry, out->data, sizeof(NsApplicationControlProperty), 0))
     {
         LOG_MSG_ERROR("Failed to read NACP data!");
         goto end;
     }
 
-    /* Calculate SHA-256 checksum for the whole NACP. */
     sha256CalculateHash(out->data_hash, out->data, sizeof(NsApplicationControlProperty));
 
-    /* Retrieve NACP icon data. */
     for(NacpLanguage i = NacpLanguage_AmericanEnglish; i < NacpLanguage_Count; i++)
     {
         NacpIconContext *icon_ctx = NULL;
 
-        /* Get language string. */
         language_str = nacpGetLanguageString(i);
 
-        /* Check if the current language is supported. */
         if (!nacpCheckBitflagField(&(out->data->supported_language), sizeof(out->data->supported_language) * 8, (u8)i))
         {
-            //LOG_MSG_DEBUG("\"%s\" language not supported (flag 0x%08X, index %u).", language_str, out->data->supported_language, i);
             continue;
         }
 
-        /* Generate icon path. */
         sprintf(icon_path, "/icon_%s.dat", language_str);
 
-        /* Retrieve RomFS file entry for this icon. */
         if (!(icon_entry = romfsGetFileEntryByPath(&(out->romfs_ctx), icon_path)))
         {
-            //LOG_MSG_DEBUG("\"%s\" file entry not found (flag 0x%08X, index %u).", icon_path, out->data->supported_language, i);
             continue;
         }
 
-        /* Check icon size. */
         if (!icon_entry->size || icon_entry->size > NACP_MAX_ICON_SIZE)
         {
             LOG_MSG_ERROR("Invalid NACP icon size!");
             goto end;
         }
 
-        /* Reallocate icon context buffer. */
         if (!(tmp_icon_ctx = realloc(out->icon_ctx, (out->icon_count + 1) * sizeof(NacpIconContext))))
         {
             LOG_MSG_ERROR("Failed to reallocate NACP icon context buffer!");
@@ -355,39 +329,32 @@ bool nacpInitializeContext(NacpContext *out, NcaContext *nca_ctx)
         icon_ctx = &(out->icon_ctx[out->icon_count]);
         memset(icon_ctx, 0, sizeof(NacpIconContext));
 
-        /* Allocate memory for this icon data. */
         if (!(icon_ctx->icon_data = malloc(icon_entry->size)))
         {
             LOG_MSG_ERROR("Failed to allocate memory for NACP icon data!");
             goto end;
         }
 
-        /* Read icon data. */
         if (!romfsReadFileEntryData(&(out->romfs_ctx), icon_entry, icon_ctx->icon_data, icon_entry->size, 0))
         {
             LOG_MSG_ERROR("Failed to read NACP icon data!");
             goto end;
         }
 
-        /* Fill icon context. */
         icon_ctx->language = i;
         icon_ctx->icon_size = icon_entry->size;
 
-        /* Update icon count. */
         out->icon_count++;
     }
 
-    // Decompress title block.
     if (!nacpDecompressTitleBlock(out))
     {
         LOG_MSG_ERROR("Failed to decompress NACP title block!");
         goto end;
     }
 
-    /* Update NCA context pointer in output context. */
     out->nca_ctx = nca_ctx;
 
-    /* Update content type context info in NCA context. */
     nca_ctx->content_type_ctx = out;
     nca_ctx->content_type_ctx_patch = false;
 
@@ -410,10 +377,8 @@ bool nacpGenerateNcaPatch(NacpContext *nacp_ctx, bool patch_sua, bool patch_scre
     NsApplicationControlProperty *data = nacp_ctx->data;
     u8 nacp_hash[SHA256_HASH_SIZE] = {0};
 
-    /* Check if we're not patching anything. */
     if (!patch_sua && !patch_screenshot && !patch_video_capture && !patch_hdcp) return true;
 
-    /* Patch StartupUserAccount, StartupUserAccountOption and UserAccountSwitchLock. */
     if (patch_sua)
     {
         data->startup_user_account = NacpStartupUserAccount_None;
@@ -421,16 +386,12 @@ bool nacpGenerateNcaPatch(NacpContext *nacp_ctx, bool patch_sua, bool patch_scre
         data->user_account_switch_lock = NacpUserAccountSwitchLock_Disable;
     }
 
-    /* Patch Screenshot. */
     if (patch_screenshot) data->screenshot = NacpScreenshot_Allow;
 
-    /* Patch VideoCapture. */
     if (patch_video_capture) data->video_capture = NacpVideoCapture_Enable;
 
-    /* Patch Hdcp. */
     if (patch_hdcp) data->hdcp = NacpHdcp_None;
 
-    /* Check if we really need to generate this patch. */
     sha256CalculateHash(nacp_hash, data, sizeof(NsApplicationControlProperty));
     if (!memcmp(nacp_hash, nacp_ctx->data_hash, sizeof(nacp_hash)))
     {
@@ -438,14 +399,12 @@ bool nacpGenerateNcaPatch(NacpContext *nacp_ctx, bool patch_sua, bool patch_scre
         return true;
     }
 
-    /* Generate RomFS file entry patch. */
     if (!romfsGenerateFileEntryPatch(&(nacp_ctx->romfs_ctx), nacp_ctx->romfs_file_entry, data, sizeof(NsApplicationControlProperty), 0, &(nacp_ctx->nca_patch)))
     {
         LOG_MSG_ERROR("Failed to generate RomFS file entry patch!");
         return false;
     }
 
-    /* Update NCA content type context patch status. */
     nacp_ctx->nca_ctx->content_type_ctx_patch = true;
 
     return true;
@@ -456,13 +415,10 @@ void nacpWriteNcaPatch(NacpContext *nacp_ctx, void *buf, u64 buf_size, u64 buf_o
     NcaContext *nca_ctx = NULL;
     RomFileSystemFileEntryPatch *nca_patch = (nacp_ctx ? &(nacp_ctx->nca_patch) : NULL);
 
-    /* Using nacpIsValidContext() here would probably take up precious CPU cycles. */
     if (!nca_patch || nca_patch->written || !(nca_ctx = nacp_ctx->nca_ctx) || nca_ctx->content_type != NcmContentType_Control || !nca_ctx->content_type_ctx_patch) return;
 
-    /* Attempt to write RomFS file entry patch. */
     romfsWriteFileEntryPatchToMemoryBuffer(&(nacp_ctx->romfs_ctx), nca_patch, buf, buf_size, buf_offset);
 
-    /* Check if we need to update the NCA content type context patch status. */
     if (nca_patch->written)
     {
         nca_ctx->content_type_ctx_patch = false;
@@ -501,7 +457,6 @@ bool nacpGenerateAuthoringToolXml(NacpContext *nacp_ctx, u32 version, u32 requir
 
     bool success = false;
 
-    /* Free AuthoringTool-like XML data if needed. */
     if (nacp_ctx->authoring_tool_xml) free(nacp_ctx->authoring_tool_xml);
     nacp_ctx->authoring_tool_xml = NULL;
     nacp_ctx->authoring_tool_xml_size = 0;
@@ -509,7 +464,6 @@ bool nacpGenerateAuthoringToolXml(NacpContext *nacp_ctx, u32 version, u32 requir
     if (!NACP_ADD_FMT_STR_T1("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" \
                              "<Application>\n")) goto end;
 
-    /* Title. */
     for(i = NacpLanguage_AmericanEnglish, count = 0; i < NacpLanguage_Count; i++)
     {
         NacpTitle *title = &(nacp_ctx->titles[i]);
@@ -529,41 +483,29 @@ bool nacpGenerateAuthoringToolXml(NacpContext *nacp_ctx, u32 version, u32 requir
 
     if (!count && !NACP_ADD_FMT_STR_T1("  <Title />\n")) goto end;
 
-    /* Isbn. */
     if (!NACP_ADD_STR("Isbn", nacp->isbn)) goto end;
 
-    /* StartupUserAccount. */
     if (!NACP_ADD_ENUM("StartupUserAccount", nacp->startup_user_account, nacpGetStartupUserAccountString)) goto end;
 
-    /* StartupUserAccountOption. */
     if (!NACP_ADD_BITFLAG("StartupUserAccountOption", &(nacp->startup_user_account_option), sizeof(nacp->startup_user_account_option), NacpStartupUserAccountOption_Count, \
                           nacpGetStartupUserAccountOptionString, false)) goto end;
 
-    /* UserAccountSwitchLock. */
     if (!NACP_ADD_ENUM("UserAccountSwitchLock", nacp->user_account_switch_lock, nacpGetUserAccountSwitchLockString)) goto end;
 
-    /* Attribute. */
     if (!NACP_ADD_BITFLAG("Attribute", &(nacp->attribute), sizeof(nacp->attribute), NacpAttribute_Count, nacpGetAttributeString, false)) goto end;
 
-    /* ParentalControl. */
     if (!NACP_ADD_BITFLAG("ParentalControl", &(nacp->parental_control), sizeof(nacp->parental_control), NacpParentalControl_Count, nacpGetParentalControlString, false)) goto end;
 
-    /* SupportedLanguage. */
     if (!NACP_ADD_BITFLAG("SupportedLanguage", &(nacp->supported_language), sizeof(nacp->supported_language), NacpSupportedLanguage_Count, nacpGetLanguageString, false)) goto end;
 
-    /* Screenshot. */
     if (!NACP_ADD_ENUM("Screenshot", nacp->screenshot, nacpGetScreenshotString)) goto end;
 
-    /* VideoCapture. */
     if (!NACP_ADD_ENUM("VideoCapture", nacp->video_capture, nacpGetVideoCaptureString)) goto end;
 
-    /* PresenceGroupId. */
     if (!NACP_ADD_U64("PresenceGroupId", nacp->presence_group_id, true, true)) goto end;
 
-    /* DisplayVersion. */
     if (!NACP_ADD_STR("DisplayVersion", nacp->display_version)) goto end;
 
-    /* Rating. */
     for(i = NacpRatingAgeOrganization_CERO, count = 0; i < NacpRatingAgeOrganization_Count; i++)
     {
         s8 age = *(((s8*)&(nacp->rating_age)) + i);
@@ -581,81 +523,56 @@ bool nacpGenerateAuthoringToolXml(NacpContext *nacp_ctx, u32 version, u32 requir
 
     if (!count && !NACP_ADD_FMT_STR_T1("  <Rating />\n")) goto end;
 
-    /* DataLossConfirmation. */
     if (!NACP_ADD_ENUM("DataLossConfirmation", nacp->data_loss_confirmation, nacpGetDataLossConfirmationString)) goto end;
 
-    /* PlayLogPolicy. */
     if (!NACP_ADD_ENUM("PlayLogPolicy", nacp->play_log_policy, nacpGetPlayLogPolicyString)) goto end;
 
-    /* SaveDataOwnerId. */
     if (!NACP_ADD_U64("SaveDataOwnerId", nacp->save_data_owner_id, true, true)) goto end;
 
-    /* UserAccountSaveDataSize. */
     if (!NACP_ADD_U64("UserAccountSaveDataSize", (u64)nacp->user_account_save_data_size, true, true)) goto end;
 
-    /* UserAccountSaveDataJournalSize. */
     if (!NACP_ADD_U64("UserAccountSaveDataJournalSize", (u64)nacp->user_account_save_data_journal_size, true, true)) goto end;
 
-    /* UserAccountSaveDataTotalSize. */
     if (!NACP_ADD_U64("UserAccountSaveDataTotalSize", (u64)(nacp->user_account_save_data_size + nacp->user_account_save_data_journal_size), true, true)) goto end;
 
-    /* DeviceSaveDataSize. */
     if (!NACP_ADD_U64("DeviceSaveDataSize", (u64)nacp->device_save_data_size, true, true)) goto end;
 
-    /* DeviceSaveDataJournalSize. */
     if (!NACP_ADD_U64("DeviceSaveDataJournalSize", (u64)nacp->device_save_data_journal_size, true, true)) goto end;
 
-    /* BcatDeliveryCacheStorageSize. */
     if (!NACP_ADD_U64("BcatDeliveryCacheStorageSize", (u64)nacp->bcat_delivery_cache_storage_size, true, true)) goto end;
 
-    /* ApplicationErrorCodeCategory. */
     if (!NACP_ADD_STR("ApplicationErrorCodeCategory", nacp->application_error_code_category)) goto end;
 
-    /* AddOnContentBaseId. */
     if (!NACP_ADD_U64("AddOnContentBaseId", nacp->add_on_content_base_id, true, true)) goto end;
 
-    /* Version. */
     if (!NACP_ADD_U32("Version", version, false, false)) goto end;
 
-    /* ReleaseVersion. */
     if (!NACP_ADD_U32("ReleaseVersion", app_ver.application_version.release_ver, false, false)) goto end;
 
-    /* PrivateVersion. */
     if (!NACP_ADD_U32("PrivateVersion", app_ver.application_version.private_ver, false, false)) goto end;
 
-    /* LogoType. */
     if (!NACP_ADD_ENUM("LogoType", nacp->logo_type, nacpGetLogoTypeString)) goto end;
 
-    /* RequiredSystemVersion. */
     if (!NACP_ADD_U32("RequiredSystemVersion", required_system_version, false, false)) goto end;
 
-    /* LocalCommunicationId. */
     for(i = 0; i < 0x8; i++)
     {
         if (!nacp->local_communication_id[i]) continue;
         if (!NACP_ADD_U64("LocalCommunicationId", nacp->local_communication_id[i], true, true)) goto end;
     }
 
-    /* LogoHandling. */
     if (!NACP_ADD_ENUM("LogoHandling", nacp->logo_handling, nacpGetLogoHandlingString)) goto end;
 
-    /* Icon. */
     for(i = 0, count = 0; i < nacp_ctx->icon_count; i++)
     {
         NacpIconContext *icon_ctx = &(nacp_ctx->icon_ctx[i]);
 
-        /* Calculate icon hash. */
         sha256CalculateHash(icon_hash, icon_ctx->icon_data, icon_ctx->icon_size);
 
-        /* Generate icon hash string. Only the first half from the hash is used. */
         utilsGenerateHexString(icon_hash_str, sizeof(icon_hash_str), icon_hash, sizeof(icon_hash) / 2, false);
 
-        /* Add XML element. */
         if (!NACP_ADD_FMT_STR_T1("  <Icon>\n" \
                                  "    <Language>%s</Language>\n" \
-                                 /*"    <IconPath />\n" \
-                                 "    <NxIconPath />\n" \
-                                 "    <RawIconHash />\n" \*/
                                  "    <NxIconHash>%s</NxIconHash>\n" \
                                  "  </Icon>\n", \
                                  nacpGetLanguageString(icon_ctx->language), \
@@ -666,83 +583,59 @@ bool nacpGenerateAuthoringToolXml(NacpContext *nacp_ctx, u32 version, u32 requir
 
     if (!count && !NACP_ADD_FMT_STR_T1("  <Icon />\n")) goto end;
 
-    /* HtmlDocumentPath, LegalInformationFilePath and AccessibleUrlsFilePath. Unused but kept anyway. */
     if (!NACP_ADD_FMT_STR_T1("  <HtmlDocumentPath UseEnvironmentVariable=\"false\" />\n" \
                              "  <LegalInformationFilePath UseEnvironmentVariable=\"false\" />\n" \
                              "  <AccessibleUrlsFilePath UseEnvironmentVariable=\"false\" />\n")) goto end;
 
-    /* SeedForPseudoDeviceId. */
     if (!NACP_ADD_U64("SeedForPseudoDeviceId", nacp->seed_for_pseudo_device_id, true, false)) goto end;
 
-    /* BcatPassphrase. */
     if (!NACP_ADD_STR("BcatPassphrase", nacp->bcat_passphrase)) goto end;
 
-    /* AddOnContentRegistrationType. */
     if (!NACP_ADD_ENUM("AddOnContentRegistrationType", nacp->add_on_content_registration_type, nacpGetAddOnContentRegistrationTypeString)) goto end;
 
-    /* UserAccountSaveDataSizeMax. */
     if (!NACP_ADD_U64("UserAccountSaveDataSizeMax", (u64)nacp->user_account_save_data_size_max, true, true)) goto end;
 
-    /* UserAccountSaveDataJournalSizeMax. */
     if (!NACP_ADD_U64("UserAccountSaveDataJournalSizeMax", (u64)nacp->user_account_save_data_journal_size_max, true, true)) goto end;
 
-    /* DeviceSaveDataSizeMax. */
     if (!NACP_ADD_U64("DeviceSaveDataSizeMax", (u64)nacp->device_save_data_size_max, true, true)) goto end;
 
-    /* DeviceSaveDataJournalSizeMax. */
     if (!NACP_ADD_U64("DeviceSaveDataJournalSizeMax", (u64)nacp->device_save_data_journal_size_max, true, true)) goto end;
 
-    /* TemporaryStorageSize. */
     if (!NACP_ADD_U64("TemporaryStorageSize", (u64)nacp->temporary_storage_size, true, true)) goto end;
 
-    /* CacheStorageSize. */
     if (!NACP_ADD_U64("CacheStorageSize", (u64)nacp->cache_storage_size, true, true)) goto end;
 
-    /* CacheStorageJournalSize. */
     if (!NACP_ADD_U64("CacheStorageJournalSize", (u64)nacp->cache_storage_journal_size, true, true)) goto end;
 
-    /* CacheStorageDataAndJournalSizeMax. */
     if (!NACP_ADD_U64("CacheStorageDataAndJournalSizeMax", (u64)nacp->cache_storage_data_and_journal_size_max, true, true)) goto end;
 
-    /* CacheStorageIndexMax. */
     if (!NACP_ADD_U64("CacheStorageIndexMax", (u64)nacp->cache_storage_index_max, true, true)) goto end;
 
-    /* Hdcp. */
     if (!NACP_ADD_ENUM("Hdcp", nacp->hdcp, nacpGetHdcpString)) goto end;
 
-    /* CrashReport. */
     if (!NACP_ADD_ENUM("CrashReport", nacp->crash_report, nacpGetCrashReportString)) goto end;
 
-    /* CrashScreenshotForProd. */
     if (!NACP_ADD_ENUM("CrashScreenshotForProd", nacp->crash_screenshot_for_prod, nacpGetCrashScreenshotForProdString)) goto end;
 
-    /* CrashScreenshotForDev. */
     if (!NACP_ADD_ENUM("CrashScreenshotForDev", nacp->crash_screenshot_for_dev, nacpGetCrashScreenshotForDevString)) goto end;
 
-    /* RuntimeAddOnContentInstall. */
     if (!NACP_ADD_ENUM("RuntimeAddOnContentInstall", nacp->runtime_add_on_content_install, nacpGetRuntimeAddOnContentInstallString)) goto end;
 
-    /* PlayLogQueryableApplicationId. */
     for(i = 0; i < 0x10; i++)
     {
         if (!nacp->play_log_queryable_application_id[i]) continue;
         if (!NACP_ADD_U64("PlayLogQueryableApplicationId", nacp->play_log_queryable_application_id[i], true, true)) goto end;
     }
 
-    /* PlayLogQueryCapability. */
     if (!NACP_ADD_ENUM("PlayLogQueryCapability", nacp->play_log_query_capability, nacpGetPlayLogQueryCapabilityString)) goto end;
 
-    /* Repair. */
     if (!NACP_ADD_BITFLAG("Repair", &(nacp->repair), sizeof(nacp->repair), NacpRepair_Count, nacpGetRepairString, false)) goto end;
 
-    /* ProgramIndex. */
     if (!NACP_ADD_U16("ProgramIndex", nacp->program_index, false, false)) goto end;
 
-    /* RequiredNetworkServiceLicenseOnLaunch. */
     if (!NACP_ADD_BITFLAG("RequiredNetworkServiceLicenseOnLaunch", &(nacp->required_network_service_license_on_launch), sizeof(nacp->required_network_service_license_on_launch), \
                           NacpRequiredNetworkServiceLicenseOnLaunch_Count, nacpGetRequiredNetworkServiceLicenseOnLaunchString, false)) goto end;
 
-    /* NeighborDetectionClientConfiguration. */
     ndcc_sgc_available = (ndcc->send_group_configuration.group_id && memcmp(ndcc->send_group_configuration.key, null_key, sizeof(null_key)));
 
     for(i = 0; i < 0x10; i++)
@@ -755,7 +648,6 @@ bool nacpGenerateAuthoringToolXml(NacpContext *nacp_ctx, u32 version, u32 requir
     {
         if (!NACP_ADD_FMT_STR_T1("  <NeighborDetectionClientConfiguration>\n")) goto end;
 
-        /* SendGroupConfiguration. */
         utilsGenerateHexString(key_str, sizeof(key_str), ndcc->send_group_configuration.key, sizeof(ndcc->send_group_configuration.key), false);
 
         if (!NACP_ADD_FMT_STR_T1("    <SendGroupConfiguration>\n" \
@@ -765,7 +657,6 @@ bool nacpGenerateAuthoringToolXml(NacpContext *nacp_ctx, u32 version, u32 requir
                                  ndcc->send_group_configuration.group_id, \
                                  key_str)) goto end;
 
-        /* ReceivableGroupConfiguration. */
         for(i = 0; i < 0x10; i++)
         {
             NacpApplicationNeighborDetectionGroupConfiguration *rgc = &(ndcc->receivable_group_configurations[i]);
@@ -783,7 +674,6 @@ bool nacpGenerateAuthoringToolXml(NacpContext *nacp_ctx, u32 version, u32 requir
         if (!NACP_ADD_FMT_STR_T1("  </NeighborDetectionClientConfiguration>\n")) goto end;
     }
 
-    /* JitConfiguration. */
     if (!NACP_ADD_FMT_STR_T1("  <Jit>\n" \
                              "    <IsEnabled>%s</IsEnabled>\n" \
                              "    <MemorySize>%lu</MemorySize>\n" \
@@ -791,16 +681,10 @@ bool nacpGenerateAuthoringToolXml(NacpContext *nacp_ctx, u32 version, u32 requir
                              (nacp->jit_configuration.jit_configuration_flag & NacpJitConfigurationFlag_IsEnabled) ? "true" : "false", \
                              nacp->jit_configuration.memory_size)) goto end;
 
-    /* History. */
-    //if (!NACP_ADD_FMT_STR_T1("  <History />\n")) goto end;
-
-    /* RuntimeParameterDelivery. */
     if (!NACP_ADD_ENUM("RuntimeParameterDelivery", nacp->runtime_parameter_delivery, nacpGetRuntimeParameterDeliveryString)) goto end;
 
-    /* AppropriateAgeForChina. */
     if (!NACP_ADD_ENUM("AppropriateAgeForChina", nacp->appropriate_age_for_china, nacpGetAppropriateAgeForChina)) goto end;
 
-    /* RequiredAddOnContentsSet. */
     for(i = 0; i < 0x20; i++)
     {
         NacpRequiredAddOnContentsSetDescriptor *descriptor = &(raocsbd->descriptors[i]);
@@ -831,13 +715,11 @@ bool nacpGenerateAuthoringToolXml(NacpContext *nacp_ctx, u32 version, u32 requir
         if (!NACP_ADD_FMT_STR_T1("  </RequiredAddOnContentsSet>\n")) goto end;
     }
 
-    /* PlayReportPermission. */
     if (!NACP_ADD_FMT_STR_T1("  <PlayReportPermission>\n" \
                              "    <TargetMarketing>%s</TargetMarketing>\n" \
                              "  </PlayReportPermission>\n", \
                              (nacp->play_report_permission & NacpPlayReportPermission_TargetMarketing) ? "Allow" : "Deny")) goto end;
 
-    /* AccessibleLaunchRequiredVersion. */
     for(i = 0; i < 0x8; i++)
     {
         if (nacp->accessible_launch_required_version.application_id[i])
@@ -864,20 +746,10 @@ bool nacpGenerateAuthoringToolXml(NacpContext *nacp_ctx, u32 version, u32 requir
         if (!NACP_ADD_FMT_STR_T1("  <AccessibleLaunchRequiredVersion />\n")) goto end;
     }
 
-    /* UndecidedParameter75b8b. */
     if (!NACP_ADD_ENUM("UndecidedParameter75b8b", nacp->undecided_parameter_75b8b, nacpGetUndecidedParameter75b8bString)) goto end;
 
-    /* ApplicationId. */
-    //if (!NACP_ADD_U64("ApplicationId", nacp_ctx->nca_ctx->header.program_id, true, true)) goto end;
-
-    /* FilterDescriptionFilePath and CompressionFileConfigurationFilePath. */
-    /*if (!NACP_ADD_FMT_STR_T1("  <FilterDescriptionFilePath />\n" \
-                             "  <CompressionFileConfigurationFilePath />\n")) goto end;*/
-
-    /* ContentsAvailabilityTransitionPolicy. */
     if (!NACP_ADD_ENUM("ContentsAvailabilityTransitionPolicy", nacp->contents_availability_transition_policy, nacpGetContentsAvailabilityTransitionPolicyString)) goto end;
 
-    /* LimitedApplicationLicenseSettings. */
     if (!NACP_ADD_FMT_STR_T1("  <LimitedApplicationLicenseSettings>\n" \
                              "    <RuntimeUpgrade>%s</RuntimeUpgrade>\n" \
                              "    <SupportingLimitedApplicationLicenses>\n" \
@@ -887,26 +759,18 @@ bool nacpGenerateAuthoringToolXml(NacpContext *nacp_ctx, u32 version, u32 requir
                              nacpGetRuntimeUpgradeString(nacp->runtime_upgrade), \
                              (nacp->supporting_limited_application_licenses & NacpSupportingLimitedApplicationLicenses_Demo) ? "Demo" : "None")) goto end;
 
-    /* ApplicationErrorCodePrefix. */
     if (!NACP_ADD_U16("ApplicationErrorCodePrefix", nacp->application_error_code_prefix, false, false)) goto end;
 
-    /* AcdIndex. */
     if (!NACP_ADD_U16("AcdIndex", nacp->acd_index, false, false)) goto end;
 
-    /* InitialProgramIndex. */
-    /* TODO: find out differences with ProgramIndex and/or if it's actually a different field within the NACP struct. */
     if (!NACP_ADD_U16("InitialProgramIndex", nacp->program_index, false, false)) goto end;
 
-    /* AlbumFileExport. */
     if (!NACP_ADD_ENUM("AlbumFileExport", nacp->album_file_export, nacpGetAlbumFileExportString)) goto end;
 
-    /* ApparentPlatform. */
-    /* TODO: make sure this is how it gets written. */
     if (!NACP_ADD_U16("ApparentPlatform", nacp->apparent_platform, false, false)) goto end;
 
     if (!(success = NACP_ADD_FMT_STR_T1("</Application>"))) goto end;
 
-    /* Update NACP context. */
     nacp_ctx->authoring_tool_xml = xml_buf;
     nacp_ctx->authoring_tool_xml_size = strlen(xml_buf);
 
@@ -1095,14 +959,12 @@ static bool nacpDecompressTitleBlock(NacpContext *nacp_ctx)
 
     bool success = false;
 
-    /* Allocate buffer for our decompressed title entries. */
     if (!(nacp_ctx->titles = calloc(1, title_block_size)))
     {
         LOG_MSG_ERROR("Failed to allocate memory for decompressed title block!");
         goto end;
     }
 
-    /* Short-circuit: copy the uncompressed title entries to our allocated buffer if we're not dealing with any compression. */
     if (!is_compressed)
     {
         memcpy(nacp_ctx->titles, nacp_ctx->data->title_block.format0, sizeof(nacp_ctx->data->title_block.format0));
@@ -1112,13 +974,11 @@ static bool nacpDecompressTitleBlock(NacpContext *nacp_ctx)
 
     LOG_DATA_DEBUG(compressed_title, title_block_size, "Decompressing title block for %016lX (size 0x%lX):", nacp_ctx->data->save_data_owner_id, title_block_size);
 
-    /* Setup zlib stream settings. */
     zstrm.next_in = (z_const Bytef*)compressed_title->data;
     zstrm.avail_in = (uInt)compressed_title->data_size;
     zstrm.next_out = (Bytef*)nacp_ctx->titles;
     zstrm.avail_out = (uInt)title_block_size;
 
-    /* Decompress zlib stream. */
     ret = inflateInit2(&zstrm, NACP_TITLE_COMPRESSED_BLOB_ZLIB_WBITS);
     if (ret != Z_OK)
     {
@@ -1136,7 +996,6 @@ static bool nacpDecompressTitleBlock(NacpContext *nacp_ctx)
     ret = inflateEnd(&zstrm);
     if (ret != Z_OK) LOG_MSG_ERROR("inflateEnd() failed! (%d) (%s).", ret, zstrm.msg);
 
-    /* Update flag. */
     success = true;
 
 end:
@@ -1211,7 +1070,6 @@ static bool nacpAddBitflagFieldToAuthoringToolXml(char **xml_buf, u64 *xml_buf_s
             count++;
         }
 
-        /* Edge case for new, unsupported flags. */
         if (!count) empty_flag = true;
     }
 

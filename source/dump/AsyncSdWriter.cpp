@@ -1,10 +1,3 @@
-/*
- * AsyncSdWriter.cpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #include "dump/AsyncSdWriter.hpp"
 
 #include <cstdio>
@@ -14,15 +7,15 @@
 namespace nxextract::dump {
 
 namespace {
-constexpr size_t kTitleOverrideRingSize  = 0x4000000; // 64 MiB contiguous ring
-constexpr size_t kTitleOverrideMaxChunk  = 0x800000;  // 8 MiB streaming chunk
-constexpr size_t kAppletRingSize         = 0x800000;  // 8 MiB contiguous ring
-constexpr size_t kAppletMaxChunk         = 0x200000;  // 2 MiB streaming chunk
-constexpr size_t kFallbackRingSize       = 0x400000;  // 4 MiB fallback
-constexpr size_t kFallbackMaxChunk       = 0x100000;  // 1 MiB fallback
+constexpr size_t kTitleOverrideRingSize  = 0x4000000;
+constexpr size_t kTitleOverrideMaxChunk  = 0x800000;
+constexpr size_t kAppletRingSize         = 0x800000;
+constexpr size_t kAppletMaxChunk         = 0x200000;
+constexpr size_t kFallbackRingSize       = 0x400000;
+constexpr size_t kFallbackMaxChunk       = 0x100000;
 constexpr size_t kSpanAlignment          = 64;
-constexpr size_t kMaxPendingQueueOps     = 2048;      // Allows thousands of small files in flight
-} // namespace
+constexpr size_t kMaxPendingQueueOps     = 2048;
+}
 
 AsyncSdWriter::AsyncSdWriter() {
     mutexInit(&m_mutex);
@@ -126,7 +119,6 @@ bool AsyncSdWriter::tryReserveLocked(size_t allocSize, size_t* outOffset) {
         return false;
     }
 
-    // Wrapped: valid data is [m_readPos, m_ringEnd) and [0, m_writePos)
     if (m_readPos - m_writePos >= allocSize) {
         *outOffset = m_writePos;
         m_writePos += allocSize;
@@ -183,7 +175,7 @@ BufferSpan AsyncSdWriter::reserve(size_t byteSize) {
 }
 
 std::string AsyncSdWriter::toSdRelativePath(const std::string& fullPath) {
-    static constexpr const char* kPrefix = DEVOPTAB_SDMC_DEVICE; // "sdmc:"
+    static constexpr const char* kPrefix = DEVOPTAB_SDMC_DEVICE;
     static constexpr size_t kPrefixLen = 5;
     if (fullPath.size() >= kPrefixLen && fullPath.compare(0, kPrefixLen, kPrefix) == 0) {
         std::string rel = fullPath.substr(kPrefixLen);
@@ -316,7 +308,6 @@ bool AsyncSdWriter::ensureParentDirCached(const std::string& sdFilePath) {
         return true;
     }
 
-    // Copy into full FS_MAX_PATH buffer because libnx fsFs* IPC reads FS_MAX_PATH bytes.
     char fsPath[FS_MAX_PATH];
     size_t pos = 1;
     while (pos <= parent.size()) {
@@ -492,4 +483,4 @@ void AsyncSdWriter::runWriter() {
     closeActive();
 }
 
-} // namespace nxextract::dump
+}

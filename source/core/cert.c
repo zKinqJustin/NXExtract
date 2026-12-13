@@ -31,12 +31,8 @@
 #define CERT_TYPE(sig)                  (pub_key_type == CertPubKeyType_Rsa4096 ? CertType_Sig##sig##_PubKeyRsa4096 : \
                                         (pub_key_type == CertPubKeyType_Rsa2048 ? CertType_Sig##sig##_PubKeyRsa2048 : CertType_Sig##sig##_PubKeyEcc480))
 
-/* Global variables. */
-
 static Mutex g_esCertSaveMutex = 0;
 static save_ctx_t *g_esCertSaveCtx = NULL;
-
-/* Function prototypes. */
 
 static bool certOpenEsCertSaveFile(void);
 static void certCloseEsCertSaveFile(void);
@@ -100,14 +96,12 @@ u8 *certGenerateRawCertificateChainBySignatureIssuer(const char *issuer, u64 *ou
     CertificateChain chain = {0};
     u8 *raw_chain = NULL;
 
-    /* Get full certificate chain using the provided issuer. */
     if (!certRetrieveCertificateChainBySignatureIssuer(&chain, issuer))
     {
         LOG_MSG_ERROR("Error retrieving certificate chain for \"%s\"!", issuer);
         goto end;
     }
 
-    /* Allocate memory for the raw certificate chain. */
     raw_chain = malloc(chain.size);
     if (!raw_chain)
     {
@@ -115,10 +109,8 @@ u8 *certGenerateRawCertificateChainBySignatureIssuer(const char *issuer, u64 *ou
         goto end;
     }
 
-    /* Copy all certificates to the allocated buffer. */
     certCopyCertificateChainDataToMemoryBuffer(raw_chain, &chain);
 
-    /* Update output size. */
     *out_size = chain.size;
 
 end:
@@ -140,25 +132,21 @@ u8 *certRetrieveRawCertificateChainFromGameCardByRightsId(const FsRightsId *id, 
     u8 *raw_chain = NULL;
     bool success = false;
 
-    /* Generate certificate chain filename. */
     utilsGenerateHexString(raw_chain_filename, sizeof(raw_chain_filename), id->c, sizeof(id->c), false);
     strcat(raw_chain_filename, ".cert");
 
-    /* Get certificate chain entry info. */
     if (!gamecardGetHashFileSystemEntryInfoByName(HashFileSystemPartitionType_Secure, raw_chain_filename, &raw_chain_offset, &raw_chain_size))
     {
         LOG_MSG_ERROR("Error retrieving offset and size for \"%s\" entry in secure hash FS partition!", raw_chain_filename);
         goto end;
     }
 
-    /* Validate certificate chain size. */
     if (raw_chain_size < SIGNED_CERT_MIN_SIZE)
     {
         LOG_MSG_ERROR("Invalid size for \"%s\"! (0x%lX).", raw_chain_filename, raw_chain_size);
         goto end;
     }
 
-    /* Allocate memory for the certificate chain. */
     raw_chain = malloc(raw_chain_size);
     if (!raw_chain)
     {
@@ -166,14 +154,12 @@ u8 *certRetrieveRawCertificateChainFromGameCardByRightsId(const FsRightsId *id, 
         goto end;
     }
 
-    /* Read raw certificate chain from the inserted gamecard. */
     if (!gamecardReadStorage(raw_chain, raw_chain_size, raw_chain_offset))
     {
         LOG_MSG_ERROR("Failed to read \"%s\" data from the inserted gamecard!", raw_chain_filename);
         goto end;
     }
 
-    /* Update output. */
     *out_size = raw_chain_size;
     success = true;
 
@@ -195,17 +181,14 @@ static bool certOpenEsCertSaveFile(void)
     char savefile_path[64] = {0};
     bool success = false;
 
-    /* Retrieve mount name for the eMMC BIS System partition. */
     if (!(mount_name = bisStorageGetMountNameByBisPartitionId(FsBisPartitionId_System)))
     {
         LOG_MSG_ERROR("Failed to mount eMMC BIS System partition!");
         goto end;
     }
 
-    /* Generate savefile path. */
     snprintf(savefile_path, sizeof(savefile_path), "%s:%s", mount_name, CERT_BIS_SYSTEM_SAVEFILE_PATH);
 
-    /* Initialize savefile context. */
     g_esCertSaveCtx = save_open_savefile(savefile_path, 0);
     if (!g_esCertSaveCtx)
     {
@@ -213,7 +196,6 @@ static bool certOpenEsCertSaveFile(void)
         goto end;
     }
 
-    /* Update flag. */
     success = true;
 
 end:
@@ -239,27 +221,22 @@ static bool _certRetrieveCertificateByName(Certificate *dst, const char *name)
     char cert_path[SAVE_FS_LIST_MAX_NAME_LENGTH] = {0};
     allocation_table_storage_ctx_t fat_storage = {0};
 
-    /* Generate path for the requested certificate within the ES certificate save file. */
     snprintf(cert_path, MAX_ELEMENTS(cert_path), CERT_SAVEFILE_STORAGE_BASE_PATH "%s", name);
 
-    /* Get FAT storage info for the certificate. */
     if (!save_get_fat_storage_from_file_entry_by_path(g_esCertSaveCtx, cert_path, &fat_storage, &cert_size))
     {
         LOG_MSG_ERROR("Failed to locate certificate \"%s\" in ES certificate system save!", name);
         return false;
     }
 
-    /* Validate certificate size. */
     if (cert_size < SIGNED_CERT_MIN_SIZE || cert_size > SIGNED_CERT_MAX_SIZE)
     {
         LOG_MSG_ERROR("Invalid size for certificate \"%s\"! (0x%lX).", name, cert_size);
         return false;
     }
 
-    /* Update output size. */
     dst->size = cert_size;
 
-    /* Read certificate data. */
     u64 br = save_allocation_table_storage_read(&fat_storage, dst->data, 0, dst->size);
     if (br != dst->size)
     {
@@ -267,7 +244,6 @@ static bool _certRetrieveCertificateByName(Certificate *dst, const char *name)
         return false;
     }
 
-    /* Get certificate type. */
     dst->type = certGetCertificateType(dst->data, dst->size);
     if (dst->type == CertType_None || dst->type >= CertType_Count)
     {
@@ -290,7 +266,6 @@ static CertType certGetCertificateType(void *data, u64 data_size)
     CertPubKeyType pub_key_type = CertPubKeyType_Count;
     CertType type = CertType_None;
 
-    /* Get signature and public key types. */
     sig_type = signatureGetTypeFromSignedBlob(data, true);
     pub_key_type = certGetPublicKeyTypeFromSignedCertBlob(data);
 
@@ -300,7 +275,6 @@ static CertType certGetCertificateType(void *data, u64 data_size)
         goto end;
     }
 
-    /* Determine certificate type. */
     switch(sig_type)
     {
         case SignatureType_Rsa4096Sha1:
@@ -338,10 +312,8 @@ static bool _certRetrieveCertificateChainBySignatureIssuer(CertificateChain *dst
     char issuer_copy[0x40] = {0}, *pch = NULL, *state = NULL;
     bool success = false;
 
-    /* Free output context beforehand. */
     certFreeCertificateChain(dst);
 
-    /* Determine how many certificate we need to retrieve. */
     dst->count = certGetCertificateCountInSignatureIssuer(issuer);
     if (!dst->count)
     {
@@ -349,7 +321,6 @@ static bool _certRetrieveCertificateChainBySignatureIssuer(CertificateChain *dst
         goto end;
     }
 
-    /* Allocate memory for all the certificates. */
     dst->certs = calloc(dst->count, sizeof(Certificate));
     if (!dst->certs)
     {
@@ -357,29 +328,22 @@ static bool _certRetrieveCertificateChainBySignatureIssuer(CertificateChain *dst
         goto end;
     }
 
-    /* Copy string to avoid problems with strtok_r(). */
-    /* The "Root-" parent from the issuer string is skipped. */
     snprintf(issuer_copy, sizeof(issuer_copy), "%s", issuer + 5);
 
-    /* Collect all required certificates. */
     pch = strtok_r(issuer_copy, "-", &state);
     while(pch)
     {
-        /* Get current certificate. */
         if (!_certRetrieveCertificateByName(&(dst->certs[i]), pch))
         {
             LOG_MSG_ERROR("Unable to retrieve certificate \"%s\"!", pch);
             goto end;
         }
 
-        /* Update certificate chain size and current index. */
         dst->size += dst->certs[i++].size;
 
-        /* Get name for the next certificate. */
         pch = strtok_r(NULL, "-", &state);
     }
 
-    /* Update output value. */
     success = true;
 
 end:
@@ -395,8 +359,6 @@ static u32 certGetCertificateCountInSignatureIssuer(const char *issuer)
     u32 count = 0;
     char issuer_copy[0x40] = {0}, *pch = NULL, *state = NULL;
 
-    /* Copy string to avoid problems with strtok_r(). */
-    /* The "Root-" parent from the issuer string is skipped. */
     snprintf(issuer_copy, sizeof(issuer_copy), "%s", issuer + 5);
 
     pch = strtok_r(issuer_copy, "-", &state);

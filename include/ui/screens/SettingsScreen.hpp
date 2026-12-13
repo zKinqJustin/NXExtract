@@ -1,10 +1,3 @@
-/*
- * SettingsScreen.hpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #pragma once
 
 #include "ui/components/Footer.hpp"
@@ -15,7 +8,6 @@
 
 namespace nxextract::ui {
 
-/// Minimal, clean settings and system diagnostics screen.
 class SettingsScreen : public brls::View {
   public:
     static constexpr unsigned kHeaderHeight = 76;
@@ -35,4 +27,4 @@ class SettingsScreen : public brls::View {
     Footer* m_footer = nullptr;
 };
 
-} // namespace nxextract::ui
+}

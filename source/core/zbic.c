@@ -23,8 +23,8 @@
 
 #include <core/nxdt_utils.h>
 
-#define ZSTD_STATIC_LINKING_ONLY    /* Required by Zstandard to enable in-place decompression. */
-#define ZSTD_ZBIC_SUPPORT 1         /* Required by Zstandard to enable custom ZBIC dictionary support. */
+#define ZSTD_STATIC_LINKING_ONLY
+#define ZSTD_ZBIC_SUPPORT 1
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-function"

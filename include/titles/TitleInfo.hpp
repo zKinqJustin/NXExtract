@@ -1,10 +1,3 @@
-/*
- * TitleInfo.hpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #pragma once
 
 #include <cstdint>
@@ -43,7 +36,7 @@ struct ContentVariantInfo {
 };
 
 struct DlcEntry {
-    uint32_t index = 0;          // 1-based DLC index (titleId & 0xFFF)
+    uint32_t index = 0;
     uint64_t titleId = 0;
     uint32_t versionValue = 0;
     StorageOrigin storage = StorageOrigin::Unknown;
@@ -51,11 +44,11 @@ struct DlcEntry {
     bool hasDataPatch = false;
     uint64_t patchTitleId = 0;
     uint32_t patchVersionValue = 0;
-    bool hasRomFs = true;        // Probed accurately on detail view; DLC Data NCAs normally contain RomFS
+    bool hasRomFs = true;
     bool hasExeFs = false;
     bool sectionsProbed = false;
-    std::string displayName;     // e.g. "DLC 001"
-    std::string folderName;      // e.g. "DLC 001 [0100152000023001]"
+    std::string displayName;
+    std::string folderName;
 };
 
 struct GameEntry {
@@ -95,14 +88,10 @@ const char* storageOriginLabel(StorageOrigin origin);
 const char* sortModeLabel(LibrarySortMode mode);
 const char* contentKindLabel(ContentKind kind);
 
-/// Returns indices into `games` filtered by `searchQuery` (case-insensitive match on name,
-/// publisher, or hex Title ID) and sorted deterministically by `sortMode`.
 std::vector<size_t> filterAndSortGames(const std::vector<GameEntry>& games,
                                        std::string_view searchQuery,
                                        LibrarySortMode sortMode);
 
-/// Detects whether more than one game in `games` maps to the same sanitized folder name.
-/// Returns true if the specified `appId` must include its Title ID suffix to prevent collisions.
 bool gameFolderNameCollides(const std::vector<GameEntry>& games, uint64_t appId);
 
-} // namespace nxextract::titles
+}

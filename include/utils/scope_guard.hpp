@@ -77,4 +77,4 @@ namespace nxdt::utils {
     }
 }
 
-#endif  /* __SCOPE_GUARD_HPP__ */
+#endif

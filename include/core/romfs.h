@@ -37,39 +37,36 @@ extern "C" {
 
 #define ROMFS_TABLE_ENTRY_ALIGNMENT 0x4
 
-/// Header used by NCA0 RomFS sections.
 typedef struct {
-    u32 header_size;                ///< Header size. Must be equal to ROMFS_OLD_HEADER_SIZE.
-    u32 directory_bucket_offset;    ///< Directory bucket offset.
-    u32 directory_bucket_size;      ///< Directory bucket size.
-    u32 directory_entry_offset;     ///< Directory entries table offset.
-    u32 directory_entry_size;       ///< Directory entries table size.
-    u32 file_bucket_offset;         ///< File bucket offset.
-    u32 file_bucket_size;           ///< File bucket size.
-    u32 file_entry_offset;          ///< File entries table offset.
-    u32 file_entry_size;            ///< File entries table size.
-    u32 body_offset;                ///< File data body offset.
+    u32 header_size;
+    u32 directory_bucket_offset;
+    u32 directory_bucket_size;
+    u32 directory_entry_offset;
+    u32 directory_entry_size;
+    u32 file_bucket_offset;
+    u32 file_bucket_size;
+    u32 file_entry_offset;
+    u32 file_entry_size;
+    u32 body_offset;
 } RomFileSystemInformationOld;
 
 NXDT_ASSERT(RomFileSystemInformationOld, ROMFS_OLD_HEADER_SIZE);
 
-/// Header used by NCA2/NCA3 RomFS sections.
 typedef struct {
-    u64 header_size;                ///< Header size. Must be equal to ROMFS_HEADER_SIZE.
-    u64 directory_bucket_offset;    ///< Directory bucket offset.
-    u64 directory_bucket_size;      ///< Directory bucket size.
-    u64 directory_entry_offset;     ///< Directory entries table offset.
-    u64 directory_entry_size;       ///< Directory entries table size.
-    u64 file_bucket_offset;         ///< File bucket offset.
-    u64 file_bucket_size;           ///< File bucket size.
-    u64 file_entry_offset;          ///< File entries table offset.
-    u64 file_entry_size;            ///< File entries table size.
-    u64 body_offset;                ///< File data body offset.
+    u64 header_size;
+    u64 directory_bucket_offset;
+    u64 directory_bucket_size;
+    u64 directory_entry_offset;
+    u64 directory_entry_size;
+    u64 file_bucket_offset;
+    u64 file_bucket_size;
+    u64 file_entry_offset;
+    u64 file_entry_size;
+    u64 body_offset;
 } RomFileSystemInformation;
 
 NXDT_ASSERT(RomFileSystemInformation, ROMFS_HEADER_SIZE);
 
-/// Header union.
 typedef struct {
     union {
         struct {
@@ -82,109 +79,84 @@ typedef struct {
 
 NXDT_ASSERT(RomFileSystemHeader, ROMFS_HEADER_SIZE);
 
-/// Directory entry. Always aligned to a ROMFS_TABLE_ENTRY_ALIGNMENT boundary past the directory name.
 typedef struct {
-    u32 parent_offset;      ///< Parent directory offset.
-    u32 next_offset;        ///< Next sibling directory offset. May be set to ROMFS_VOID_ENTRY if there are no other directory entries at this level.
-    u32 directory_offset;   ///< First child directory offset. May be set to ROMFS_VOID_ENTRY if there are no child directories entries.
-    u32 file_offset;        ///< First child file offset. May be set to ROMFS_VOID_ENTRY if there are no child file entries.
-    u32 bucket_offset;      ///< Directory bucket offset.
-    u32 name_length;        ///< Name length.
-    char name[];            ///< Name (UTF-8, may not be NULL terminated depending on the whole entry alignment).
+    u32 parent_offset;
+    u32 next_offset;
+    u32 directory_offset;
+    u32 file_offset;
+    u32 bucket_offset;
+    u32 name_length;
+    char name[];
 } RomFileSystemDirectoryEntry;
 
 NXDT_ASSERT(RomFileSystemDirectoryEntry, 0x18);
 
-/// Directory entry. Always aligned to a ROMFS_TABLE_ENTRY_ALIGNMENT boundary past the file name.
 typedef struct {
-    u32 parent_offset;      ///< Parent directory offset.
-    u32 next_offset;        ///< Next sibling file offset. May be set to ROMFS_VOID_ENTRY if there are no other file entries at this level.
-    u64 offset;             ///< File data offset.
-    u64 size;               ///< File data size.
-    u32 bucket_offset;      ///< File bucket offset.
-    u32 name_length;        ///< Name length.
-    char name[];            ///< Name (UTF-8, may not be NULL terminated depending on the whole entry alignment).
+    u32 parent_offset;
+    u32 next_offset;
+    u64 offset;
+    u64 size;
+    u32 bucket_offset;
+    u32 name_length;
+    char name[];
 } RomFileSystemFileEntry;
 
 NXDT_ASSERT(RomFileSystemFileEntry, 0x20);
 
 typedef struct {
-    bool is_patch;                          ///< Set to true if this we're dealing with a Patch RomFS.
-    NcaStorageContext storage_ctx[2];       ///< Used to read NCA FS section data. Index 0: base storage. Index 1: patch storage.
-    NcaStorageContext *default_storage_ctx; ///< Default NCA storage context. Points to one of the two contexts from 'storage_ctx'. Placed here for convenience.
-    u64 offset;                             ///< RomFS offset (relative to the start of the NCA FS section).
-    u64 size;                               ///< RomFS size.
-    RomFileSystemHeader header;             ///< RomFS header.
-    u64 dir_bucket_size;                    ///< RomFS directory bucket size.
-    u32 *dir_bucket;                        ///< RomFS directory bucket.
-    u64 dir_table_size;                     ///< RomFS directory entries table size.
-    RomFileSystemDirectoryEntry *dir_table; ///< RomFS directory entries table.
-    u64 file_bucket_size;                   ///< RomFS file bucket size.
-    u32 *file_bucket;                       ///< RomFS file bucket.
-    u64 file_table_size;                    ///< RomFS file entries table size.
-    RomFileSystemFileEntry *file_table;     ///< RomFS file entries table.
-    u64 body_offset;                        ///< RomFS file data body offset (relative to the start of the RomFS).
+    bool is_patch;
+    NcaStorageContext storage_ctx[2];
+    NcaStorageContext *default_storage_ctx;
+    u64 offset;
+    u64 size;
+    RomFileSystemHeader header;
+    u64 dir_bucket_size;
+    u32 *dir_bucket;
+    u64 dir_table_size;
+    RomFileSystemDirectoryEntry *dir_table;
+    u64 file_bucket_size;
+    u32 *file_bucket;
+    u64 file_table_size;
+    RomFileSystemFileEntry *file_table;
+    u64 body_offset;
 } RomFileSystemContext;
 
 typedef struct {
-    bool use_old_format_patch;                      ///< Old format patch flag.
-    bool written;                                   ///< Set to true if the patch has been completely written.
-    NcaHierarchicalSha256Patch old_format_patch;    ///< Used with NCA0 RomFS sections.
-    NcaHierarchicalIntegrityPatch cur_format_patch; ///< Used with NCA2/NCA3 RomFS sections.
+    bool use_old_format_patch;
+    bool written;
+    NcaHierarchicalSha256Patch old_format_patch;
+    NcaHierarchicalIntegrityPatch cur_format_patch;
 } RomFileSystemFileEntryPatch;
 
 typedef enum : u8 {
     RomFileSystemPathIllegalCharReplaceType_None               = 0,
     RomFileSystemPathIllegalCharReplaceType_IllegalFsChars     = 1,
     RomFileSystemPathIllegalCharReplaceType_KeepAsciiCharsOnly = 2,
-    RomFileSystemPathIllegalCharReplaceType_Count              = 3  ///< Total values supported by this enum.
+    RomFileSystemPathIllegalCharReplaceType_Count              = 3
 } RomFileSystemPathIllegalCharReplaceType;
 
-/// Initializes a RomFS or Patch RomFS context.
-/// 'base_nca_fs_ctx' shall be NULL *only* if a NCA from an update has no matching equivalent available in its base title.
-/// 'patch_nca_fs_ctx' shall be NULL if not dealing with a Patch RomFS.
 bool romfsInitializeContext(RomFileSystemContext *out, NcaFsSectionContext *base_nca_fs_ctx, NcaFsSectionContext *patch_nca_fs_ctx);
 
-/// Reads raw filesystem data using a RomFS context.
-/// Input offset must be relative to the start of the RomFS.
 bool romfsReadFileSystemData(RomFileSystemContext *ctx, void *out, u64 read_size, u64 offset);
 
-/// Reads data from a previously retrieved RomFileSystemFileEntry using a RomFS context.
-/// Input offset must be relative to the start of the RomFS file entry data.
 bool romfsReadFileEntryData(RomFileSystemContext *ctx, const RomFileSystemFileEntry *file_entry, void *out, u64 read_size, u64 offset);
 
-/// Calculates the extracted RomFS size.
-/// If 'only_updated' is set to true and the provided RomFS context was initialized as a Patch RomFS context, only files modified by the update will be considered.
 bool romfsGetTotalDataSize(RomFileSystemContext *ctx, bool only_updated, u64 *out_size);
 
-/// Calculates the extracted size from a RomFS directory.
 bool romfsGetDirectoryDataSize(const RomFileSystemContext *ctx, const RomFileSystemDirectoryEntry *dir_entry, u64 *out_size);
 
-/// Retrieves a RomFS directory entry by path.
-/// Input path must have a leading slash ('/'). If just a single slash is provided, a pointer to the root directory entry shall be returned.
 const RomFileSystemDirectoryEntry *romfsGetDirectoryEntryByPath(const RomFileSystemContext *ctx, const char *path);
 
-/// Retrieves a RomFS file entry by path.
-/// Input path must have a leading slash ('/').
 const RomFileSystemFileEntry *romfsGetFileEntryByPath(const RomFileSystemContext *ctx, const char *path);
 
-/// Generates a path string from a RomFS directory entry.
 bool romfsGeneratePathFromDirectoryEntry(const RomFileSystemContext *ctx, const RomFileSystemDirectoryEntry *dir_entry, char *out_path, size_t out_path_size, RomFileSystemPathIllegalCharReplaceType illegal_char_replace_type);
 
-/// Generates a path string from a RomFS file entry.
 bool romfsGeneratePathFromFileEntry(const RomFileSystemContext *ctx, const RomFileSystemFileEntry *file_entry, char *out_path, size_t out_path_size, RomFileSystemPathIllegalCharReplaceType illegal_char_replace_type);
 
-/// Checks if a RomFS file entry is updated by the Patch RomFS.
-/// Only works if the provided RomFileSystemContext was initialized as a Patch RomFS context.
 bool romfsIsFileEntryUpdated(RomFileSystemContext *ctx, const RomFileSystemFileEntry *file_entry, bool *out);
 
-/// Generates HierarchicalSha256 (NCA0) / HierarchicalIntegrity (NCA2/NCA3) FS section patch data using a RomFS context + file entry, which can be used to seamlessly replace NCA data.
-/// Input offset must be relative to the start of the RomFS file entry data.
-/// This function shares the same limitations as ncaGenerateHierarchicalSha256Patch() / ncaGenerateHierarchicalIntegrityPatch().
-/// Use the romfsWriteFileEntryPatchToMemoryBuffer() wrapper to write patch data generated by this function.
 bool romfsGenerateFileEntryPatch(RomFileSystemContext *ctx, const RomFileSystemFileEntry *file_entry, const void *data, u64 data_size, u64 data_offset, RomFileSystemFileEntryPatch *out);
 
-/// Resets a previously initialized RomFileSystemContext.
 NX_INLINE void romfsFreeContext(RomFileSystemContext *ctx)
 {
     if (!ctx) return;
@@ -197,15 +169,12 @@ NX_INLINE void romfsFreeContext(RomFileSystemContext *ctx)
     memset(ctx, 0, sizeof(RomFileSystemContext));
 }
 
-/// Checks if the provided RomFileSystemContext is valid.
 NX_INLINE bool romfsIsValidContext(const RomFileSystemContext *ctx)
 {
     return (ctx && ncaStorageIsValidContext(ctx->default_storage_ctx) && ctx->size && ctx->dir_bucket_size && ctx->dir_bucket && ctx->dir_table_size && ctx->dir_table && \
             ctx->file_bucket_size && ctx->file_bucket && ctx->file_table_size && ctx->file_table && ctx->body_offset >= ctx->header.old_format.header_size && \
             ctx->body_offset < ctx->size);
 }
-
-/// Functions to retrieve a directory/file entry.
 
 NX_INLINE const void *romfsGetEntryByOffset(const RomFileSystemContext *ctx, void *entry_table, u64 entry_table_size, u64 entry_size, u64 entry_offset)
 {
@@ -222,8 +191,6 @@ NX_INLINE const RomFileSystemFileEntry *romfsGetFileEntryByOffset(const RomFileS
 {
     return (ctx ? (const RomFileSystemFileEntry*)romfsGetEntryByOffset(ctx, ctx->file_table, ctx->file_table_size, sizeof(RomFileSystemFileEntry), file_entry_offset) : NULL);
 }
-
-/// NCA patch management functions.
 
 NX_INLINE void romfsWriteFileEntryPatchToMemoryBuffer(RomFileSystemContext *ctx, RomFileSystemFileEntryPatch *patch, void *buf, u64 buf_size, u64 buf_offset)
 {
@@ -255,4 +222,4 @@ NX_INLINE void romfsFreeFileEntryPatch(RomFileSystemFileEntryPatch *patch)
 }
 #endif
 
-#endif /* __ROMFS_H__ */
+#endif

@@ -1,10 +1,3 @@
-/*
- * DumpManager.hpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #pragma once
 
 #include "dump/DumpTypes.hpp"
@@ -26,26 +19,19 @@ class DumpManager {
     DumpManager(const DumpManager&) = delete;
     DumpManager& operator=(const DumpManager&) = delete;
 
-    /// Returns true if any target output directory in `plan` already exists on the SD card.
     static bool hasExistingTargetConflict(const DumpPlan& plan, std::string* outFirstConflictPath = nullptr);
 
-    /// Starts executing `plan` asynchronously on a Switch worker thread.
-    /// `policy` must be CreateUnique or Overwrite (Cancel/Ask must be resolved before calling start).
     bool start(DumpPlan plan, ConflictPolicy policy);
 
-    /// Signals the active worker thread to stop cleanly at the next safe checkpoint.
     void requestCancel();
 
     bool isRunning() const;
     bool isFinished() const;
 
-    /// Thread-safe snapshot of live dump progress for UI rendering.
     DumpProgressSnapshot getProgressSnapshot() const;
 
-    /// Returns the final summary after isFinished() becomes true.
     DumpSummary getSummary() const;
 
-    /// Joins the worker thread once finished.
     void join();
 
   private:
@@ -80,5 +66,4 @@ class DumpManager {
     std::atomic<uint64_t> m_transferStartTickNs{0};
 };
 
-} // namespace nxextract::dump
-
+}

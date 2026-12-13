@@ -42,10 +42,8 @@ bool pfsInitializeContext(PartitionFileSystemContext *out, NcaFsSectionContext *
         return false;
     }
 
-    /* Free output context beforehand. */
     pfsFreeContext(out);
 
-    /* Initialize NCA storage context. */
     NcaStorageContext *storage_ctx = &(out->storage_ctx);
     if (!ncaStorageInitializeContext(storage_ctx, nca_fs_ctx, NULL))
     {
@@ -55,14 +53,12 @@ bool pfsInitializeContext(PartitionFileSystemContext *out, NcaFsSectionContext *
 
     out->nca_fs_ctx = storage_ctx->nca_fs_ctx;
 
-    /* Get Partition FS offset and size. */
     if (!ncaStorageGetHashTargetExtents(storage_ctx, &(out->offset), &(out->size)))
     {
         LOG_MSG_ERROR("Failed to get target hash layer extents!");
         goto end;
     }
 
-    /* Read partial Partition FS header. */
     if (!ncaStorageRead(storage_ctx, &pfs_header, sizeof(PartitionFileSystemHeader), out->offset))
     {
         LOG_MSG_ERROR("Failed to read partial Partition FS header!");
@@ -84,10 +80,8 @@ bool pfsInitializeContext(PartitionFileSystemContext *out, NcaFsSectionContext *
         goto end;
     }
 
-    /* Calculate full Partition FS header size. */
     out->header_size = (sizeof(PartitionFileSystemHeader) + (pfs_header.entry_count * sizeof(PartitionFileSystemEntry)) + pfs_header.name_table_size);
 
-    /* Allocate memory for the full Partition FS header. */
     out->header = calloc(out->header_size, sizeof(u8));
     if (!out->header)
     {
@@ -95,18 +89,15 @@ bool pfsInitializeContext(PartitionFileSystemContext *out, NcaFsSectionContext *
         goto end;
     }
 
-    /* Read full Partition FS header. */
     if (!ncaStorageRead(storage_ctx, out->header, out->header_size, out->offset))
     {
         LOG_MSG_ERROR("Failed to read full Partition FS header!");
         goto end;
     }
 
-    /* Check if we're dealing with an ExeFS section. */
     if ((main_npdm_entry = pfsGetEntryByName(out, "main.npdm")) != NULL && pfsReadEntryData(out, main_npdm_entry, &magic, sizeof(u32), 0) && \
         __builtin_bswap32(magic) == NPDM_META_MAGIC) out->is_exefs = true;
 
-    /* Update flag. */
     success = true;
 
 end:
@@ -128,7 +119,6 @@ bool pfsReadPartitionData(PartitionFileSystemContext *ctx, void *out, u64 read_s
         return false;
     }
 
-    /* Read partition data. */
     if (!ncaStorageRead(&(ctx->storage_ctx), out, read_size, ctx->offset + offset))
     {
         LOG_MSG_ERROR("Failed to read Partition FS data!");
@@ -146,7 +136,6 @@ bool pfsReadEntryData(PartitionFileSystemContext *ctx, const PartitionFileSystem
         return false;
     }
 
-    /* Read entry data. */
     if (!pfsReadPartitionData(ctx, out, read_size, ctx->header_size + fs_entry->offset + offset))
     {
         LOG_MSG_ERROR("Failed to read Partition FS entry data!");
@@ -258,7 +247,6 @@ bool pfsAddEntryInformationToImageContext(PartitionFileSystemImageContext *ctx, 
     PartitionFileSystemEntry *tmp_pfs_entries = NULL, *cur_pfs_entry = NULL, *prev_pfs_entry = NULL;
     u32 unpadded_name_table_size = 0;
 
-    /* Reallocate Partition FS entries. */
     if (!(tmp_pfs_entries = realloc(ctx->entries, (header->entry_count + 1) * sizeof(PartitionFileSystemEntry))))
     {
         LOG_MSG_ERROR("Failed to reallocate Partition FS entries! (%u).", header->entry_count + 1);
@@ -268,7 +256,6 @@ bool pfsAddEntryInformationToImageContext(PartitionFileSystemImageContext *ctx, 
     ctx->entries = tmp_pfs_entries;
     tmp_pfs_entries = NULL;
 
-    /* Update Partition FS entry information. */
     cur_pfs_entry = &(ctx->entries[header->entry_count]);
     prev_pfs_entry = (header->entry_count ? &(ctx->entries[header->entry_count - 1]) : NULL);
 
@@ -278,21 +265,16 @@ bool pfsAddEntryInformationToImageContext(PartitionFileSystemImageContext *ctx, 
     cur_pfs_entry->size = entry_size;
     cur_pfs_entry->name_offset = (prev_pfs_entry ? (prev_pfs_entry->name_offset + strlen(ctx->name_table + prev_pfs_entry->name_offset) + 1) : 0);
 
-    /* Calculate unpadded name table size. Reserve space for a NULL terminator. */
     unpadded_name_table_size = (cur_pfs_entry->name_offset + (u32)entry_name_len + 1);
 
-    /* Check if the name for this new entry exceeds our current name table size. */
     if (unpadded_name_table_size >= header->name_table_size)
     {
-        /* Calculate padded name table size. */
         char *tmp_name_table = NULL;
         u32 nameless_header_size = (u32)(sizeof(PartitionFileSystemHeader) + ((header->entry_count + 1) * sizeof(PartitionFileSystemEntry)));
         u32 padded_name_table_size = (ALIGN_UP(nameless_header_size + unpadded_name_table_size, PFS_HEADER_PADDING_ALIGNMENT) - nameless_header_size);
 
-        /* Add manual padding if the full Partition FS header would already be properly aligned. */
         if (padded_name_table_size == unpadded_name_table_size) padded_name_table_size += PFS_HEADER_PADDING_ALIGNMENT;
 
-        /* Reallocate Partition FS name table. */
         if (!(tmp_name_table = realloc(ctx->name_table, padded_name_table_size)))
         {
             LOG_MSG_ERROR("Failed to reallocate Partition FS name table! (0x%X).", padded_name_table_size);
@@ -302,20 +284,15 @@ bool pfsAddEntryInformationToImageContext(PartitionFileSystemImageContext *ctx, 
         ctx->name_table = tmp_name_table;
         tmp_name_table = NULL;
 
-        /* Clear new allocated area. */
         memset(ctx->name_table + cur_pfs_entry->name_offset, 0, padded_name_table_size - cur_pfs_entry->name_offset);
 
-        /* Update Partition FS name table size. */
         header->name_table_size = padded_name_table_size;
     }
 
-    /* Append new entry name to the Partition FS name table. */
     memcpy(ctx->name_table + cur_pfs_entry->name_offset, entry_name, entry_name_len);
 
-    /* Update output entry index. */
     if (out_entry_idx) *out_entry_idx = header->entry_count;
 
-    /* Update Partition FS entry count and data size. */
     header->entry_count++;
     ctx->fs_size += entry_size;
 
@@ -344,7 +321,6 @@ bool pfsUpdateEntryNameFromImageContext(PartitionFileSystemImageContext *ctx, u3
         return false;
     }
 
-    //if (new_entry_name_len < cur_entry_name_len) memset(name_table_entry + new_entry_name_len, 0, cur_entry_name_len - new_entry_name_len);
     memcpy(name_table_entry, new_entry_name, new_entry_name_len);
 
     return true;
@@ -362,17 +338,14 @@ bool pfsWriteImageContextHeaderToMemoryBuffer(const PartitionFileSystemImageCont
     u8 *buf_u8 = (u8*)buf;
     u64 header_size = 0, block_offset = 0, block_size = 0;
 
-    /* Calculate header size. */
     header_size = (sizeof(PartitionFileSystemHeader) + (header->entry_count * sizeof(PartitionFileSystemEntry)) + header->name_table_size);
 
-    /* Check buffer size. */
     if (buf_size < header_size)
     {
         LOG_MSG_ERROR("Not enough space available in input buffer to write full Partition FS header! (got 0x%lX, need 0x%lX).", buf_size, header_size);
         return false;
     }
 
-    /* Write full header. */
     block_size = sizeof(PartitionFileSystemHeader);
     memcpy(buf_u8 + block_offset, header, block_size);
     block_offset += block_size;
@@ -384,7 +357,6 @@ bool pfsWriteImageContextHeaderToMemoryBuffer(const PartitionFileSystemImageCont
     block_size = header->name_table_size;
     memcpy(buf_u8 + block_offset, ctx->name_table, block_size);
 
-    /* Update output header size. */
     *out_header_size = header_size;
 
     return true;

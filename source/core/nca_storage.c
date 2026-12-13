@@ -22,8 +22,6 @@
 #include <core/nxdt_utils.h>
 #include <core/nca_storage.h>
 
-/* Function prototypes. */
-
 static bool ncaStorageInitializeBucketTreeContext(BucketTreeContext **out, NcaFsSectionContext *nca_fs_ctx, BucketTreeStorageType storage_type);
 static bool ncaStorageSetPatchOriginalSubStorage(NcaStorageContext *patch_ctx, NcaStorageContext *base_ctx);
 static bool ncaStorageInitializeCompressedStorageBucketTreeContext(NcaStorageContext *out, NcaFsSectionContext *nca_fs_ctx);
@@ -39,58 +37,41 @@ bool ncaStorageInitializeContext(NcaStorageContext *out, NcaFsSectionContext *nc
 
     bool success = false;
 
-    /* Free output context beforehand. */
     ncaStorageFreeContext(out);
 
-    /* Set initial base storage type. */
     out->base_storage_type = NcaStorageBaseStorageType_Regular;
 
-    /* Check if a sparse layer is available. */
     if (nca_fs_ctx->has_sparse_layer)
     {
-        /* Initialize sparse layer. */
         if (!ncaStorageInitializeBucketTreeContext(&(out->sparse_storage), nca_fs_ctx, BucketTreeStorageType_Sparse)) goto end;
 
-        /* Set sparse layer's substorage. */
         if (!bktrSetRegularSubStorage(out->sparse_storage, nca_fs_ctx)) goto end;
 
-        /* Update base storage type. */
         out->base_storage_type = NcaStorageBaseStorageType_Sparse;
     }
 
-    /* Check if we're dealing with a Patch RomFS section. */
     if (nca_fs_ctx->section_type == NcaFsSectionType_PatchRomFs)
     {
-        /* Initialize Indirect layer. */
         if (!ncaStorageInitializeBucketTreeContext(&(out->indirect_storage), nca_fs_ctx, BucketTreeStorageType_Indirect)) goto end;
 
-        /* Set Indirect layer substorage #0 (base storage). */
         if (base_ctx && !ncaStorageSetPatchOriginalSubStorage(out, base_ctx)) goto end;
 
-        /* Check if an AesCtrEx layer is available. */
         if (nca_fs_ctx->has_patch_aes_ctr_ex_layer)
         {
-            /* Initialize AesCtrEx layer. */
             if (!ncaStorageInitializeBucketTreeContext(&(out->aes_ctr_ex_storage), nca_fs_ctx, BucketTreeStorageType_AesCtrEx)) goto end;
 
-            /* Set AesCtrEx layer's substorage (plain NCA reads). */
             if (!bktrSetRegularSubStorage(out->aes_ctr_ex_storage, nca_fs_ctx)) goto end;
 
-            /* Set Indirect layer substorage #1 (AesCtrEx layer). */
             if (!bktrSetBucketTreeSubStorage(out->indirect_storage, out->aes_ctr_ex_storage, 1)) goto end;
         }
 
-        /* Update base storage type. */
         out->base_storage_type = NcaStorageBaseStorageType_Indirect;
     }
 
-    /* Initialize compression layer if it's available, but only if we're also not dealing with a sparse layer. */
     if (nca_fs_ctx->has_compression_layer && !nca_fs_ctx->has_sparse_layer && !ncaStorageInitializeCompressedStorageBucketTreeContext(out, nca_fs_ctx)) goto end;
 
-    /* Update output context. */
     out->nca_fs_ctx = nca_fs_ctx;
 
-    /* Update return value. */
     success = true;
 
 end:
@@ -109,7 +90,6 @@ bool ncaStorageGetHashTargetExtents(const NcaStorageContext *ctx, u64 *out_offse
 
     bool success = false;
 
-    /* Set proper hash target extents. */
     switch(ctx->base_storage_type)
     {
         case NcaStorageBaseStorageType_Regular:
@@ -118,22 +98,18 @@ bool ncaStorageGetHashTargetExtents(const NcaStorageContext *ctx, u64 *out_offse
         {
             u64 hash_target_offset = 0, hash_target_size = 0;
 
-            /* Get hash target extents from the NCA FS section. */
             if (!ncaGetFsSectionHashTargetExtents(ctx->nca_fs_ctx, &hash_target_offset, &hash_target_size))
             {
                 LOG_MSG_ERROR("Failed to retrieve NCA FS section's hash target extents!");
                 goto end;
             }
 
-            /* Regular: just provide the NCA FS section hash target extents -- they already represent physical information. */
-            /* Sparse/Indirect: the base storage's virtual section encompasses the hash layers, too. The NCA FS section hash target extents represent valid virtual information. */
             if (out_offset) *out_offset = hash_target_offset;
             if (out_size) *out_size = hash_target_size;
             break;
         }
         case NcaStorageBaseStorageType_Compressed:
         {
-            /* Compressed sections already point to the hash target layer. */
             if (out_offset) *out_offset = ctx->compressed_storage->start_offset;
             if (out_size) *out_size = ctx->compressed_storage->end_offset;
             break;
@@ -142,7 +118,6 @@ bool ncaStorageGetHashTargetExtents(const NcaStorageContext *ctx, u64 *out_offse
             break;
     }
 
-    /* Update return value. */
     success = true;
 
 end:
@@ -192,10 +167,8 @@ bool ncaStorageIsBlockWithinPatchStorageRange(NcaStorageContext *ctx, u64 offset
         return false;
     }
 
-    /* Get base storage. */
     BucketTreeContext *bktr_ctx = (ctx->base_storage_type == NcaStorageBaseStorageType_Indirect ? ctx->indirect_storage : ctx->compressed_storage);
 
-    /* Check if the provided block extents are within the Indirect Storage's range. */
     bool success = bktrIsBlockWithinIndirectStorageRange(bktr_ctx, offset, size, out);
     if (!success) LOG_MSG_ERROR("Failed to determine if block extents are within the Indirect Storage's range!");
 
@@ -244,7 +217,6 @@ static bool ncaStorageInitializeBucketTreeContext(BucketTreeContext **out, NcaFs
     BucketTreeContext *bktr_ctx = NULL;
     bool success = false;
 
-    /* Allocate memory for the Bucket Tree context. */
     bktr_ctx = calloc(1, sizeof(BucketTreeContext));
     if (!bktr_ctx)
     {
@@ -252,7 +224,6 @@ static bool ncaStorageInitializeBucketTreeContext(BucketTreeContext **out, NcaFs
         goto end;
     }
 
-    /* Initialize Bucket Tree context. */
     success = bktrInitializeContext(bktr_ctx, nca_fs_ctx, storage_type);
     if (!success)
     {
@@ -260,7 +231,6 @@ static bool ncaStorageInitializeBucketTreeContext(BucketTreeContext **out, NcaFs
         goto end;
     }
 
-    /* Update output context pointer. */
     *out = bktr_ctx;
 
 end:
@@ -286,25 +256,14 @@ static bool ncaStorageSetPatchOriginalSubStorage(NcaStorageContext *patch_ctx, N
         return false;
     }
 
-    /* Set original substorage. */
     switch(base_ctx->base_storage_type)
     {
         case NcaStorageBaseStorageType_Regular:
         case NcaStorageBaseStorageType_Compressed:
-            /* Regular: we just make the Patch's Indirect Storage's SubStorage #0 point to the Base NCA FS section as-is and call it a day. */
 
-            /* Compressed: if a Compressed Storage is available in the Base NCA FS section, the corresponding Patch NCA FS section *must* also have one. */
-            /* This is because the Patch's Compressed Storage also takes care of LZ4-compressed chunks within Base NCA FS section areas. */
-            /* Furthermore, the Patch's Indirect Storage already provides section-relative physical offsets for the Base NCA FS section. */
-            /* In other words, we don't need to parse the Base NCA's Compressed Storage on every read. */
             success = bktrSetRegularSubStorage(patch_ctx->indirect_storage, base_ctx->nca_fs_ctx);
             break;
         case NcaStorageBaseStorageType_Sparse:
-            /* Sparse: we should *always* arrive here if a Sparse Storage is available in the Base NCA FS section, regardless if a Compressed Storage is available or not. */
-            /* This is because compression bucket trees are non-existent in Base NCA FS sections that have both Sparse and Compressed Storages. */
-            /* Furthermore, in these cases, the compression BucketInfo from the NCA FS section header references the full, patched FS section, so we can't really use it. */
-            /* We just completely ignore the Base's Compressed Storage and let the Patch's Compressed Storage take care of LZ4-compressed chunks. */
-            /* Anyway, we just make the Patch's Indirect Storage's SubStorage #0 point to the Base's Sparse Storage and call it a day. */
             success = bktrSetBucketTreeSubStorage(patch_ctx->indirect_storage, base_ctx->sparse_storage, 0);
             break;
         default:
@@ -330,7 +289,6 @@ static bool ncaStorageInitializeCompressedStorageBucketTreeContext(NcaStorageCon
     BucketTreeSubStorage bktr_substorage = {0};
     bool success = false;
 
-    /* Allocate memory for the Bucket Tree context. */
     bktr_ctx = calloc(1, sizeof(BucketTreeContext));
     if (!bktr_ctx)
     {
@@ -338,7 +296,6 @@ static bool ncaStorageInitializeCompressedStorageBucketTreeContext(NcaStorageCon
         goto end;
     }
 
-    /* Prepare compression layer's substorage. */
     bktr_substorage.index = 0;
     bktr_substorage.nca_fs_ctx = nca_fs_ctx;
 
@@ -360,7 +317,6 @@ static bool ncaStorageInitializeCompressedStorageBucketTreeContext(NcaStorageCon
             break;
     }
 
-    /* Initialize Bucket Tree context. */
     success = bktrInitializeCompressedStorageContext(bktr_ctx, &bktr_substorage);
     if (!success)
     {
@@ -368,7 +324,6 @@ static bool ncaStorageInitializeCompressedStorageBucketTreeContext(NcaStorageCon
         goto end;
     }
 
-    /* Update output context. */
     out->compressed_storage = bktr_ctx;
     out->base_storage_type = NcaStorageBaseStorageType_Compressed;
 

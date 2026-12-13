@@ -52,7 +52,6 @@ size_t aes128XtsNintendoCrypt(Aes128XtsContext *ctx, void *dst, const void *src,
 
     for(i = 0; i < size; i += sector_size, cur_sector++)
     {
-        /* We have to force a sector reset on each new sector to actually enable Nintendo AES-XTS cipher tweak. */
         aes128XtsContextResetSector(ctx, cur_sector, true);
         crypt_res = (encrypt ? aes128XtsEncrypt(ctx, dst_u8 + i, src_u8 + i, sector_size) : aes128XtsDecrypt(ctx, dst_u8 + i, src_u8 + i, sector_size));
         if (crypt_res != sector_size) break;

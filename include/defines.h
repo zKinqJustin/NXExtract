@@ -25,8 +25,6 @@
 #ifndef __DEFINES_H__
 #define __DEFINES_H__
 
-/* Broadly useful language defines. */
-
 #define MEMBER_SIZE(type, member)       sizeof(((type*)NULL)->member)
 
 #define MAX_ELEMENTS(x)                 ((sizeof((x))) / (sizeof((x)[0])))
@@ -59,11 +57,9 @@
 
 #define NXDT_ASSERT(name, size)         static_assert(sizeof(name) == (size), "Bad size for " #name "! Expected " #size ".")
 
-/* Global constants used throughout the application. */
+#define SHA256_HASH_STR_SIZE            ((SHA256_HASH_SIZE * 2) + 1)
 
-#define SHA256_HASH_STR_SIZE            ((SHA256_HASH_SIZE * 2) + 1)                                    /* Includes NULL terminator. */
-
-#define THIRTY_FPS_DELAY                (u64)33333333                                                   /* 1 / 30 = 33.33 milliseconds. */
+#define THIRTY_FPS_DELAY                (u64)33333333
 
 #define FS_SYSMODULE_TID                (u64)0x0100000000000000
 #define BOOT_SYSMODULE_TID              (u64)0x0100000000000005
@@ -75,8 +71,8 @@
 #define BOOTPKG_EXFAT_SAFE_TID          (u64)0x010000000000081C
 #define QLAUNCH_TID                     (u64)0x0100000000001000
 
-#define FAT32_FILESIZE_LIMIT            (u64)UINT32_MAX                                                 /* 4 GiB - 1 (4294967295 bytes). */
-#define CONCATENATION_FILE_PART_SIZE    (u64)0xFFFF0000                                                 /* 4 GiB - 65536 (4294901760 bytes). */
+#define FAT32_FILESIZE_LIMIT            (u64)UINT32_MAX
+#define CONCATENATION_FILE_PART_SIZE    (u64)0xFFFF0000
 
 #define UTF8_BOM                        "\xEF\xBB\xBF"
 #define CRLF                            "\r\n"
@@ -93,26 +89,23 @@
 #define NRO_NAME                        APP_TITLE ".nro"
 #define NRO_PATH                        DEVOPTAB_SDMC_DEVICE APP_BASE_PATH NRO_NAME
 
-#define PROD_KEYS_FILE_PATH             DEVOPTAB_SDMC_DEVICE HBMENU_BASE_PATH "prod.keys"               /* Retail unit keys. */
-#define DEV_KEYS_FILE_PATH              DEVOPTAB_SDMC_DEVICE HBMENU_BASE_PATH "dev.keys"                /* Development unit keys. */
+#define PROD_KEYS_FILE_PATH             DEVOPTAB_SDMC_DEVICE HBMENU_BASE_PATH "prod.keys"
+#define DEV_KEYS_FILE_PATH              DEVOPTAB_SDMC_DEVICE HBMENU_BASE_PATH "dev.keys"
 
 #define LOG_FILE_NAME                   APP_TITLE ".log"
-#define LOG_BUF_SIZE                    0x40000                                                         /* 256 KiB. */
-#define LOG_FORCE_FLUSH                 1                                                               /* Flush log buffer immediately for reliable crash/hang diagnostics. */
+#define LOG_BUF_SIZE                    0x40000
+#define LOG_FORCE_FLUSH                 1
 
 #define BIS_FAT_PARTITION_COUNT         4
 
-/// Reference: https://docs.microsoft.com/en-us/windows/win32/fileio/filesystem-functionality-comparison#limits.
-/// Reference: https://en.wikipedia.org/wiki/Comparison_of_file_systems#Limits.
-/// Most modern filesystems use a 255-byte limit instead of 255-character/codepoint limit, so that's what we're gonna use.
 #define FS_MAX_FILENAME_LENGTH          255
-#define SDMC_MAX_FILENAME_LENGTH        128                                                             /* Arbitrarily set, safe for FS sysmodule limits. */
+#define SDMC_MAX_FILENAME_LENGTH        128
 
-#define REPEATING_TASK_INTERVAL         250                                                             /* 250 milliseconds. */
-#define DATA_TRANSFER_TASK_INTERVAL     100                                                             /* 100 milliseconds. */
+#define REPEATING_TASK_INTERVAL         250
+#define DATA_TRANSFER_TASK_INTERVAL     100
 
 #define GITHUB_URL                      "https://github.com"
 #define GITHUB_REPOSITORY               "zKinqJustin/NXExtract"
 #define GITHUB_REPOSITORY_URL           GITHUB_URL "/" GITHUB_REPOSITORY
 
-#endif  /* __DEFINES_H__ */
+#endif

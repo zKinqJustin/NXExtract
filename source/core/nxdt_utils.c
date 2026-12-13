@@ -31,9 +31,6 @@
 #include <core/devoptab/nxdt_devoptab.h>
 #include <core/bis_storage.h>
 
-/* Type definitions. */
-
-/// Reference: https://github.com/Atmosphere-NX/Atmosphere/blob/master/exosphere/program/source/smc/secmon_smc_info.cpp.
 typedef struct {
     SdkAddOnVersion target_firmware;
     u8 key_generation;
@@ -43,8 +40,6 @@ typedef struct {
 } UtilsExosphereApiVersion;
 
 NXDT_ASSERT(UtilsExosphereApiVersion, 0x8);
-
-/* Global variables. */
 
 extern int __system_argc;
 extern char **__system_argv;
@@ -84,8 +79,6 @@ static const SplConfigItem SplConfigItem_ExosphereEmummcType = (SplConfigItem)65
 
 static UtilsExosphereApiVersion g_exosphereApiVersion = {0};
 static bool g_exosphereIsEmummc = false;
-
-/* Function prototypes. */
 
 static void _utilsGetLaunchPath(void);
 
@@ -135,66 +128,49 @@ bool utilsInitializeResources(void)
         ret = g_resourcesInit;
         if (ret) break;
 
-        /* Lock applet exit. */
         appletLockExit();
 
-        /* Retrieve pointer to the application launch path. */
         _utilsGetLaunchPath();
 
-        /* Retrieve pointer to the SD card's FsFileSystem service object. */
         if (!_utilsGetSdCardFileSystemObject()) break;
 
         LOG_MSG_INFO(APP_TITLE " v" APP_VERSION " starting (" GIT_REV "). Built on " BUILD_TIMESTAMP ".");
 
-        /* Initialize needed services. */
         if (!servicesInitialize()) break;
 
-        /* Get nxlink file descriptor. */
-        /* If available, it will be used by our logging interface. */
         _utilsGetNxLinkFileDescriptor();
 
-        /* Retrieve Exosphère API version. */
         if (!utilsGetExosphereApiVersion())
         {
             LOG_MSG_ERROR("Failed to retrieve Exosphère API version!");
             break;
         }
 
-        /* Retrieve Exosphère emuMMC status. */
         if (!utilsGetExosphereEmummcType())
         {
             LOG_MSG_ERROR("Failed to retrieve Exosphère emuMMC status!");
             break;
         }
 
-        /* Retrieve custom firmware type. */
         _utilsGetCustomFirmwareType();
 
-        /* Get product model. */
         if (!_utilsGetProductModel()) break;
 
-        /* Get development unit flag. */
         if (!utilsGetDevelopmentUnitFlag()) break;
 
-        /* Get Terra unit flag. */
         if (!utilsGetTerraUnitFlag()) break;
 
-        /* Get applet type. */
         g_programAppletType = appletGetAppletType();
 
 #if LOG_LEVEL <= LOG_LEVEL_INFO
-        /* Log environment information. */
         utilsLogEnvironmentInfo();
 #endif
 
-        /* Make sure the right launch path is being used. */
         if (!utilsEnsureCorrectLaunchPath()) break;
 
-        /* Initialize shared fonts via pl:u (fast, zero-heap, HOS 23.x safe). */
         LOG_MSG_INFO("Initializing Switch shared fonts...");
         if (!bfttfInitialize()) break;
 
-        /* Mount application RomFS. */
         LOG_MSG_INFO("Mounting application RomFS...");
         rc = romfsInit();
         if (R_FAILED(rc))
@@ -203,22 +179,17 @@ bool utilsInitializeResources(void)
             break;
         }
 
-        /* Initialize configuration interface. */
         LOG_MSG_INFO("Initializing configuration...");
         if (!configInitialize()) break;
 
-        /* Setup an applet hook to change the hardware clocks after a system mode change (docked <-> undocked). */
         appletHook(&g_systemOverclockCookie, utilsOverclockSystemAppletHook, NULL);
 
-        /* Enable video recording whenever possible. */
         utilsEnableVideoRecording();
 
-        /* Update flags. */
         ret = g_resourcesInit = true;
         LOG_MSG_INFO("Core UI resources initialized successfully.");
     }
 
-    /* Print error message, if applicable. */
     if (!ret) utilsPrintInitializationFailureMessage();
 
     return ret;
@@ -235,7 +206,6 @@ bool utilsInitializeDumpSubsystems(char *out_err, size_t out_err_size)
         ret = g_dumpSubsystemsInit;
         if (ret) break;
 
-        /* Load console keyset. */
         LOG_MSG_INFO("Loading console keyset...");
         if (!keysLoadKeyset())
         {
@@ -243,7 +213,6 @@ bool utilsInitializeDumpSubsystems(char *out_err, size_t out_err_size)
             break;
         }
 
-        /* Allocate NCA crypto buffer. */
         LOG_MSG_INFO("Allocating NCA crypto buffer...");
         if (!ncaAllocateCryptoBuffer())
         {
@@ -252,14 +221,12 @@ bool utilsInitializeDumpSubsystems(char *out_err, size_t out_err_size)
             break;
         }
 
-        /* Initialize eMMC BIS storage interface (non-fatal if unavailable). */
         LOG_MSG_INFO("Initializing eMMC BIS storage...");
         if (!bisStorageInitialize())
         {
             LOG_MSG_WARNING("eMMC BIS storage initialization failed; continuing without BIS mount.");
         }
 
-        /* Initialize gamecard interface. */
         LOG_MSG_INFO("Initializing gamecard interface...");
         if (!gamecardInitialize())
         {
@@ -267,7 +234,6 @@ bool utilsInitializeDumpSubsystems(char *out_err, size_t out_err_size)
             break;
         }
 
-        /* Initialize title interface. */
         LOG_MSG_INFO("Initializing title database...");
         if (!titleInitialize())
         {
@@ -295,48 +261,34 @@ void utilsCloseResources(void)
     {
         LOG_MSG_INFO("Shutting down...");
 
-        /* Close eMMC BIS storage interface. */
         bisStorageExit();
 
-        /* Unmount all custom devoptab devices. */
         devoptabUnmountAllDevices();
 
-        /* Unset long running process state. */
         utilsSetLongRunningProcessState(false);
 
-        /* Unset our overclock applet hook. */
         appletUnhook(&g_systemOverclockCookie);
 
-        /* Close configuration interface. */
         configExit();
 
-        /* Unmount application RomFS. */
         romfsExit();
 
-        /* Deinitialize BFTTF interface. */
         bfttfExit();
 
-        /* Deinitialize title interface. */
         titleExit();
 
-        /* Deinitialize gamecard interface. */
         gamecardExit();
 
-        /* Free NCA crypto buffer. */
         ncaFreeCryptoBuffer();
 
         SCOPED_LOCK(&g_dumpInitMutex) g_dumpSubsystemsInit = false;
 
-        /* Close nxlink socket. */
         utilsCloseNxLinkFileDescriptor();
 
-        /* Close initialized services. */
         servicesClose();
 
-        /* Close logfile. */
         logCloseLogFile();
 
-        /* Unlock applet exit. */
         appletUnlockExit();
 
         g_resourcesInit = false;
@@ -412,27 +364,20 @@ void utilsSetLongRunningProcessState(bool state)
 {
     SCOPED_LOCK(&g_resourcesMutex)
     {
-        /* Don't proceed if resources haven't been initialized, or if the requested state matches the current one. */
         if (!g_resourcesInit || state == g_longRunningProcess) break;
 
-        /* Change HOME button block status. */
         utilsChangeHomeButtonBlockStatus(state);
 
-        /* Enable/disable screen dimming and auto sleep. */
         appletSetMediaPlaybackState(state);
 
-        /* Enable/disable system overclock. */
         utilsOverclockSystem(configGetBoolean("overclock") & state);
 
-        /* Update flag. */
         g_longRunningProcess = state;
     }
 }
 
 bool utilsCreateThread(Thread *out_thread, ThreadFunc func, void *arg, int cpu_id)
 {
-    /* Core 3 is reserved for HOS, so we can only use cores 0, 1 and 2. */
-    /* -2 can be provided to use the default process core. */
     if (!out_thread || !func || (cpu_id < 0 && cpu_id != -2) || cpu_id > 2)
     {
         LOG_MSG_ERROR("Invalid parameters!");
@@ -441,12 +386,11 @@ bool utilsCreateThread(Thread *out_thread, ThreadFunc func, void *arg, int cpu_i
 
     Result rc = 0;
     u64 core_mask = 0;
-    size_t stack_size = 0x20000; /* Same value as libnx's newlib. */
+    size_t stack_size = 0x20000;
     bool success = false;
 
     memset(out_thread, 0, sizeof(Thread));
 
-    /* Get process core mask. */
     rc = svcGetInfo(&core_mask, InfoType_CoreMask, CUR_PROCESS_HANDLE, 0);
     if (R_FAILED(rc))
     {
@@ -454,8 +398,6 @@ bool utilsCreateThread(Thread *out_thread, ThreadFunc func, void *arg, int cpu_i
         goto end;
     }
 
-    /* Create thread. */
-    /* Enable preemptive multithreading by using priority 0x3B. */
     rc = threadCreate(out_thread, func, arg, NULL, stack_size, 0x3B, cpu_id);
     if (R_FAILED(rc))
     {
@@ -463,7 +405,6 @@ bool utilsCreateThread(Thread *out_thread, ThreadFunc func, void *arg, int cpu_i
         goto end;
     }
 
-    /* Set thread core mask. */
     rc = svcSetThreadCoreMask(out_thread->handle, cpu_id == -2 ? -1 : cpu_id, core_mask);
     if (R_FAILED(rc))
     {
@@ -471,7 +412,6 @@ bool utilsCreateThread(Thread *out_thread, ThreadFunc func, void *arg, int cpu_i
         goto end;
     }
 
-    /* Start thread. */
     rc = threadStart(out_thread);
     if (R_FAILED(rc))
     {
@@ -528,7 +468,6 @@ __attribute__((format(printf, 3, 4))) bool utilsAppendFormattedStringToBuffer(ch
 
     bool success = false;
 
-    /* Sanity check. */
     if (dst_cur_size && dst_str_len >= dst_cur_size)
     {
         if (use_log) LOG_MSG_ERROR("String length is equal to or greater than the provided buffer size! (0x%lX >= 0x%lX).", dst_str_len, dst_cur_size);
@@ -537,7 +476,6 @@ __attribute__((format(printf, 3, 4))) bool utilsAppendFormattedStringToBuffer(ch
 
     va_start(args, fmt);
 
-    /* Get formatted string length. */
     formatted_str_len = vsnprintf(NULL, 0, fmt, args);
     if (formatted_str_len <= 0)
     {
@@ -549,10 +487,8 @@ __attribute__((format(printf, 3, 4))) bool utilsAppendFormattedStringToBuffer(ch
 
     if (!dst_ptr || !dst_cur_size || formatted_str_len_cast > (dst_cur_size - dst_str_len))
     {
-        /* Update buffer size. */
         dst_cur_size = (dst_str_len + formatted_str_len_cast);
 
-        /* Reallocate buffer. */
         tmp_str = realloc(dst_ptr, dst_cur_size);
         if (!tmp_str)
         {
@@ -563,18 +499,14 @@ __attribute__((format(printf, 3, 4))) bool utilsAppendFormattedStringToBuffer(ch
         dst_ptr = tmp_str;
         tmp_str = NULL;
 
-        /* Clear allocated area. */
         memset(dst_ptr + dst_str_len, 0, formatted_str_len_cast);
 
-        /* Update pointers. */
         *dst = dst_ptr;
         *dst_size = dst_cur_size;
     }
 
-    /* Generate formatted string. */
     vsprintf(dst_ptr + dst_str_len, fmt, args);
 
-    /* Update output flag. */
     success = true;
 
 end:
@@ -637,7 +569,6 @@ char *utilsEscapeCharacters(const char *str, const char *chars_to_escape, const 
     size_t cur_pos = 0, escaped_str_size = 0;
     char *ret = NULL;
 
-    /* Determine the number of characters we need to escape. */
     while(cur_pos < str_size)
     {
         units = decode_utf8(&code, ptr);
@@ -649,18 +580,14 @@ char *utilsEscapeCharacters(const char *str, const char *chars_to_escape, const 
         cur_pos += (size_t)units;
     }
 
-    /* Short-circuit: check if we don't have to escape anything. */
-    /* If so, we'll just duplicate the provided string and call it a day. */
     if (!escape_cnt)
     {
         ret = strdup(str);
         goto end;
     }
 
-    /* Calculate escaped string size. */
     escaped_str_size = (str_size + escape_cnt);
 
-    /* Allocate memory for the output string. */
     ret = calloc(sizeof(char), escaped_str_size + 1);
     if (!ret)
     {
@@ -668,11 +595,9 @@ char *utilsEscapeCharacters(const char *str, const char *chars_to_escape, const 
         goto end;
     }
 
-    /* Reset current position. */
     ptr = (const u8*)str;
     cur_pos = 0;
 
-    /* Copy characters and deal with the ones that need to be escaped. */
     while(cur_pos < escaped_str_size)
     {
         units = decode_utf8(&code, ptr);
@@ -773,7 +698,6 @@ void utilsGenerateFormattedSizeString(double size, char *dst, size_t dst_size)
 
         size /= pow(1024.0, i);
 
-        /* Don't display decimal places if we're dealing with plain bytes. */
         snprintf(dst, dst_size, "%.*f %s", i == 0 ? 0 : 2, size, g_sizeSuffixes[i]);
 
         break;
@@ -836,11 +760,8 @@ bool utilsCreateConcatenationFile(const char *path)
         return false;
     }
 
-    /* Safety measure: remove any existant file/directory at the destination path. */
     utilsRemoveConcatenationFile(path);
 
-    /* Create ConcatenationFile. */
-    /* If the call succeeds, the caller function will be able to operate on this file using stdio calls. */
     Result rc = fsdevCreateFile(path, 0, FsCreateOption_BigFile);
     if (R_FAILED(rc)) LOG_MSG_ERROR("fsdevCreateFile failed for \"%s\"! (0x%X).", path, rc);
 
@@ -879,7 +800,6 @@ bool utilsGetDirectorySize(const char *path, u64 *out_size)
     struct stat st = {0};
     bool success = false;
 
-    /* Sanity checks. */
     if (!path || !*path || !(name_end = strchr(path, ':')) || *(name_end + 1) != '/' || !*(name_end + 2) || !out_size)
     {
         LOG_MSG_ERROR("Invalid parameters!");
@@ -898,40 +818,31 @@ bool utilsGetDirectorySize(const char *path, u64 *out_size)
         goto end;
     }
 
-    /* Read directory entries. */
     while((entry = readdir(dir)))
     {
-        /* Skip current directory and parent directory entries. */
         if (!strcmp(".", entry->d_name) || !strcmp("..", entry->d_name)) continue;
 
-        /* Generate path to the current entry. */
         snprintf(entry_path, FS_MAX_PATH, "%s/%s", path, entry->d_name);
 
         if (entry->d_type == DT_DIR)
         {
-            /* Get directory size. */
             u64 dir_size = 0;
             if (!utilsGetDirectorySize(entry_path, &dir_size)) goto end;
 
-            /* Update size. */
             total_size += dir_size;
         } else {
-            /* Get file properties. */
             if (stat(entry_path, &st) != 0)
             {
                 LOG_MSG_ERROR("Failed to stat file \"%s\"! (%d).", entry_path, errno);
                 goto end;
             }
 
-            /* Update size. */
             total_size += st.st_size;
         }
     }
 
-    /* Update output pointer. */
     *out_size = total_size;
 
-    /* Update return value. */
     success = true;
 
 end:
@@ -949,7 +860,6 @@ bool utilsDeleteDirectoryRecursively(const char *path)
     struct dirent *entry = NULL;
     bool success = false;
 
-    /* Sanity checks. */
     if (!path || !*path || !(name_end = strchr(path, ':')) || *(name_end + 1) != '/' || !*(name_end + 2))
     {
         LOG_MSG_ERROR("Invalid parameters!");
@@ -968,24 +878,19 @@ bool utilsDeleteDirectoryRecursively(const char *path)
         goto end;
     }
 
-    /* Read directory entries. */
     while((entry = readdir(dir)))
     {
         int status = 0;
 
-        /* Skip current directory and parent directory entries. */
         if (!strcmp(".", entry->d_name) || !strcmp("..", entry->d_name)) continue;
 
-        /* Generate path to the current entry. */
         snprintf(entry_path, FS_MAX_PATH, "%s/%s", path, entry->d_name);
 
         if (entry->d_type == DT_DIR)
         {
-            /* Delete directory and its contents (recursive call removes entry_path itself). */
             if (!utilsDeleteDirectoryRecursively(entry_path)) goto end;
             status = 0;
         } else {
-            /* Delete file. */
             status = unlink(entry_path);
         }
 
@@ -996,7 +901,6 @@ bool utilsDeleteDirectoryRecursively(const char *path)
         }
     }
 
-    /* Close topmost directory so we can delete it. */
     closedir(dir);
     dir = NULL;
 
@@ -1034,20 +938,17 @@ char *utilsGeneratePath(const char *prefix, const char *filename, const char *ex
     char *path = NULL, *ptr1 = NULL, *ptr2 = NULL;
     bool filename_only = false, success = false;
 
-    /* Allocate memory for the output path. */
     if (!(path = calloc(path_len + 1, sizeof(char))))
     {
         LOG_MSG_ERROR("Failed to allocate 0x%lX bytes for output path!", path_len);
         goto end;
     }
 
-    /* Generate output path. */
     if (use_prefix) strcat(path, prefix);
     if (append_path_sep) strcat(path, "/");
     strcat(path, filename);
     if (use_extension) strcat(path, extension);
 
-    /* Retrieve pointer to the first path separator. */
     ptr1 = strchr(path, '/');
     if (!ptr1)
     {
@@ -1055,43 +956,32 @@ char *utilsGeneratePath(const char *prefix, const char *filename, const char *ex
         ptr1 = path;
     }
 
-    /* Make sure each path element doesn't exceed our max filename length. */
     while(ptr1)
     {
         if (!filename_only)
         {
-            /* End loop if we find a NULL terminator. */
             if (!*ptr1++) break;
 
-            /* Get pointer to next path separator. */
             ptr2 = strchr(ptr1, '/');
         }
 
-        /* Get current path element size. */
         size_t element_size = (ptr2 ? (size_t)(ptr2 - ptr1) : (path_len - (size_t)(ptr1 - path)));
 
-        /* Short-circuit: proceed onto the next path element right away if the current one fits within our max filename length. */
         if (element_size <= max_filename_len)
         {
-            /* Update pointer. */
             ptr1 = ptr2;
             continue;
         }
 
-        /* Get UTF-8 string limit. */
-        /* We'll use our max filename length as the byte count limit. */
-        /* Make sure to preserve the file extension if it was provided and if we're dealing with the last path element. */
         size_t byte_limit = ((ptr2 || !use_extension) ? max_filename_len : (max_filename_len - extension_len));
 
         size_t last_cp_pos = utilsGetUtf8StringLimit(ptr1, element_size, byte_limit);
         if (last_cp_pos > byte_limit)
         {
-            /* Something went terribly wrong somewhere. */
             LOG_MSG_ERROR("Unable to appropiately determine last UTF-8 codepoint position for path element \"%.*s\" in \"%s\" (%lu >= %lu).", (int)element_size, ptr1, path, last_cp_pos, byte_limit);
             goto end;
         }
 
-        /* Prepare variables for path truncation. */
         char *ptr3 = NULL;
         size_t move_size = 0, diff = (element_size - last_cp_pos);
 
@@ -1108,25 +998,20 @@ char *utilsGeneratePath(const char *prefix, const char *filename, const char *ex
             diff -= extension_len;
         }
 
-        /* Truncate path element by moving the rest of the path string to the last UTF-8 codepoint position, if needed. */
         if (ptr3 && move_size) memmove(ptr1 + last_cp_pos, ptr3, move_size);
 
-        /* Update path length. */
         path_len -= diff;
         path[path_len] = '\0';
 
-        /* Update pointer. */
         ptr1 = ptr2;
     }
 
-    /* Check if the full length for the generated path is >= FS_MAX_PATH. */
     if (path_len >= FS_MAX_PATH)
     {
         LOG_MSG_ERROR("Generated path length is >= FS_MAX_PATH! (0x%lX).", path_len);
         goto end;
     }
 
-    /* Update flag. */
     success = true;
 
 end:
@@ -1143,20 +1028,14 @@ void utilsPrintConsoleError(const char *msg)
 {
     PadState pad = {0};
 
-    /* Don't consider stick movement as button inputs. */
     u64 flag = ~(HidNpadButton_StickLLeft | HidNpadButton_StickLRight | HidNpadButton_StickLUp | HidNpadButton_StickLDown | HidNpadButton_StickRLeft | HidNpadButton_StickRRight | \
                  HidNpadButton_StickRUp | HidNpadButton_StickRDown);
 
-    /* Configure input. */
-    /* Up to 8 different, full controller inputs. */
-    /* Individual Joy-Cons not supported. */
     padConfigureInput(8, HidNpadStyleSet_NpadFullCtrl);
     padInitializeWithMask(&pad, 0x1000000FFUL);
 
-    /* Initialize console output. */
     consoleInit(NULL);
 
-    /* Print message. */
     if (msg && *msg)
     {
         printf("%s", msg);
@@ -1172,7 +1051,6 @@ void utilsPrintConsoleError(const char *msg)
 
     consoleUpdate(NULL);
 
-    /* Wait until the user presses a button. */
     while(appletMainLoop())
     {
         padUpdate(&pad);
@@ -1180,7 +1058,6 @@ void utilsPrintConsoleError(const char *msg)
         utilsAppletLoopDelay();
     }
 
-    /* Deinitialize console output. */
     consoleExit(NULL);
 }
 
@@ -1206,10 +1083,8 @@ static bool _utilsGetSdCardFileSystemObject(void)
 
 static void _utilsGetNxLinkFileDescriptor(void)
 {
-    /* Check if a valid nxlink host IP address was set by libnx. */
     if (__nxlink_host.s_addr == 0 || __nxlink_host.s_addr == INADDR_NONE) return;
 
-    /* Initialize nxlink connection without redirecting stdout nor stderr. */
     g_nxLinkSocketFd = nxlinkConnectToHost(false, false);
 
 #if LOG_LEVEL <= LOG_LEVEL_INFO
@@ -1224,7 +1099,6 @@ static void utilsCloseNxLinkFileDescriptor(void)
     g_nxLinkSocketFd = -1;
 }
 
-/* SMC config item available in Atmosphère and Atmosphère-based CFWs. */
 static bool utilsGetExosphereApiVersion(void)
 {
     Result rc = splGetConfig(SplConfigItem_ExosphereApiVersion, (u64*)&g_exosphereApiVersion);
@@ -1233,7 +1107,6 @@ static bool utilsGetExosphereApiVersion(void)
     return ret;
 }
 
-/* SMC config item available in Atmosphère and Atmosphère-based CFWs. */
 static bool utilsGetExosphereEmummcType(void)
 {
     u64 is_emummc = 0;
@@ -1288,7 +1161,6 @@ static bool utilsGetDevelopmentUnitFlag(void)
 
 static bool utilsGetTerraUnitFlag(void)
 {
-    /* Return right away if we're running under a HOS version that's too low. */
     if (hosversionBefore(8, 0, 0)) return true;
 
     Result rc = 0;
@@ -1342,34 +1214,19 @@ static bool utilsEnsureCorrectLaunchPath(void)
 
     LOG_MSG_INFO("Launch path: \"%s\".", g_appLaunchPath);
 
-    /* Move NRO if the launch path isn't the right one, then return. */
-    /* TODO: uncomment this block whenever we are ready for a release. */
-    /*if (strcasecmp(g_appLaunchPath, NRO_PATH) != 0)
-    {
-        utilsCreateDirectoryTree(NRO_PATH, false);
-        remove(NRO_PATH);
-        rename(g_appLaunchPath, NRO_PATH);
-
-        LOG_MSG_INFO("Moved NRO to \"%s\". Please reload the application.", NRO_PATH);
-        return false;
-    }*/
-
    return true;
 }
 
 static void utilsEnableVideoRecording(void)
 {
-    /* Make sure we're running under title override mode. */
     if (utilsIsAppletMode()) return;
 
     Result rc = 0;
     bool flag = false;
 
-    /* Check if video recording is supported at all. */
     rc = appletIsGamePlayRecordingSupported(&flag);
     if (R_SUCCEEDED(rc) && flag)
     {
-        /* Try to enable video recording. */
         rc = appletInitializeGamePlayRecording();
         if (R_FAILED(rc)) LOG_MSG_ERROR("appletInitializeGamePlayRecording failed! (0x%X).", rc);
     } else {
@@ -1383,7 +1240,6 @@ static void utilsPrintInitializationFailureMessage(void)
     size_t msg_size = 0;
     u32 hos_version = hosversionGet();
 
-    /* Generate diagnostic error message with detected environment info. */
     utilsAppendFormattedStringToBuffer(&msg, &msg_size,
         APP_TITLE " v" APP_VERSION " - Initialisierung fehlgeschlagen.\n\n"
         "Erkannte Umgebung:\n"
@@ -1397,7 +1253,6 @@ static void utilsPrintInitializationFailureMessage(void)
         g_exosphereIsEmummc ? "emuMMC" : "sysMMC",
         utilsIsAppletMode() ? "Applet-Modus" : "Title Override");
 
-    /* Get last log message. */
     char *log_msg = logGetLastMessage();
     if (log_msg)
     {
@@ -1405,10 +1260,8 @@ static void utilsPrintInitializationFailureMessage(void)
         free(log_msg);
     }
 
-    /* Print error message. */
     utilsPrintConsoleError(msg);
 
-    /* Free error message. */
     if (msg) free(msg);
 }
 
@@ -1444,16 +1297,13 @@ static void utilsOverclockSystemAppletHook(AppletHookType hook, void *param)
 {
     NX_IGNORE_ARG(param);
 
-    /* Don't proceed if we're not dealing with a desired hook type. */
     if (hook != AppletHookType_OnOperationMode && hook != AppletHookType_OnPerformanceMode) return;
 
-    /* Overclock the system based on the overclock setting and the current long running state value. */
     SCOPED_LOCK(&g_resourcesMutex) utilsOverclockSystem(configGetBoolean("overclock") & g_longRunningProcess);
 }
 
 static void utilsChangeHomeButtonBlockStatus(bool block)
 {
-    /* Only change HOME button blocking status if we're running as a regular application or a system application. */
     if (utilsIsAppletMode()) return;
 
     if (block)
@@ -1468,7 +1318,6 @@ static size_t utilsGetUtf8StringLimit(const char *str, size_t str_size, size_t b
 {
     if (!str || !*str || !str_size || !byte_limit) return 0;
 
-    /* Short-circuit: return immediately if we have enough space to hold the full string. */
     if (byte_limit > str_size) return str_size;
 
     u32 code = 0;
@@ -1477,16 +1326,12 @@ static size_t utilsGetUtf8StringLimit(const char *str, size_t str_size, size_t b
     const u8 *ptr = (const u8*)str;
 
     do {
-        /* Decode current codepoint. */
         units = decode_utf8(&code, ptr);
         if (units < 0) break;
 
-        /* Calculate new position within the input string. */
-        /* Bail out immediately if we have exceeded a size limitation. */
         size_t new_pos = (cur_pos + (size_t)units);
         if (new_pos > str_size || new_pos > byte_limit) break;
 
-        /* Update current position. */
         cur_pos = new_pos;
         ptr += units;
     } while(code != 0);

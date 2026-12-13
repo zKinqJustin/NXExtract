@@ -25,27 +25,21 @@
 #include <core/devoptab/nxdt_devoptab.h>
 #include <core/devoptab/ro_dev.h>
 
-/* Helper macros. */
-
 #define HFS_DEV_INIT_FILE_VARS  DEVOPTAB_INIT_FILE_VARS(HashFileSystemFileState)
 #define HFS_DEV_INIT_DIR_VARS   DEVOPTAB_INIT_DIR_VARS(HashFileSystemDirectoryState)
 #define HFS_DEV_INIT_FS_ACCESS  DEVOPTAB_DECL_FS_CTX(HashFileSystemContext)
 
-/* Type definitions. */
-
 typedef struct {
-    u32 index;                              ///< Hash FS entry index.
-    const HashFileSystemEntry *hfs_entry;   ///< Hash FS entry metadata.
-    const char *name;                       ///< Entry name.
-    u64 offset;                             ///< Current offset within Hash FS entry data.
+    u32 index;
+    const HashFileSystemEntry *hfs_entry;
+    const char *name;
+    u64 offset;
 } HashFileSystemFileState;
 
 typedef struct {
-    u8 state;   ///< 0: "." entry; 1: ".." entry; 2: actual Hash FS entry.
-    u32 index;  ///< Current Hash FS entry index.
+    u8 state;
+    u32 index;
 } HashFileSystemDirectoryState;
-
-/* Function prototypes. */
 
 static int       hfsdev_open(struct _reent *r, void *fd, const char *path, int flags, int mode);
 static int       hfsdev_close(struct _reent *r, void *fd);
@@ -63,41 +57,39 @@ static const char *hfsdev_get_truncated_path(struct _reent *r, const char *path)
 
 static void hfsdev_fill_stat(struct stat *st, u32 index, const HashFileSystemEntry *hfs_entry, time_t mount_time);
 
-/* Global variables. */
-
 static const devoptab_t hfsdev_devoptab = {
     .name         = NULL,
     .structSize   = sizeof(HashFileSystemFileState),
     .open_r       = hfsdev_open,
     .close_r      = hfsdev_close,
-    .write_r      = rodev_write,                                ///< Not supported by Hash FS sections.
+    .write_r      = rodev_write,
     .read_r       = hfsdev_read,
     .seek_r       = hfsdev_seek,
     .fstat_r      = hfsdev_fstat,
     .stat_r       = hfsdev_stat,
-    .link_r       = rodev_link,                                 ///< Not supported by Hash FS sections.
-    .unlink_r     = rodev_unlink,                               ///< Not supported by Hash FS sections.
-    .chdir_r      = rodev_chdir,                                ///< No need to deal with cwd shenanigans, so we won't support it.
-    .rename_r     = rodev_rename,                               ///< Not supported by Hash FS sections.
-    .mkdir_r      = rodev_mkdir,                                ///< Not supported by Hash FS sections.
+    .link_r       = rodev_link,
+    .unlink_r     = rodev_unlink,
+    .chdir_r      = rodev_chdir,
+    .rename_r     = rodev_rename,
+    .mkdir_r      = rodev_mkdir,
     .dirStateSize = sizeof(HashFileSystemDirectoryState),
-    .diropen_r    = hfsdev_diropen,                             ///< Hash FS sections don't support directories, but we'll allow operations on the FS root.
-    .dirreset_r   = hfsdev_dirreset,                            ///< Hash FS sections don't support directories, but we'll allow operations on the FS root.
-    .dirnext_r    = hfsdev_dirnext,                             ///< Hash FS sections don't support directories, but we'll allow operations on the FS root.
-    .dirclose_r   = hfsdev_dirclose,                            ///< Hash FS sections don't support directories, but we'll allow operations on the FS root.
+    .diropen_r    = hfsdev_diropen,
+    .dirreset_r   = hfsdev_dirreset,
+    .dirnext_r    = hfsdev_dirnext,
+    .dirclose_r   = hfsdev_dirclose,
     .statvfs_r    = hfsdev_statvfs,
-    .ftruncate_r  = rodev_ftruncate,                            ///< Not supported by Hash FS sections.
-    .fsync_r      = rodev_fsync,                                ///< Not supported by Hash FS sections.
+    .ftruncate_r  = rodev_ftruncate,
+    .fsync_r      = rodev_fsync,
     .deviceData   = NULL,
-    .chmod_r      = rodev_chmod,                                ///< Not supported by Hash FS sections.
-    .fchmod_r     = rodev_fchmod,                               ///< Not supported by Hash FS sections.
-    .rmdir_r      = rodev_rmdir,                                ///< Not supported by Hash FS sections.
-    .lstat_r      = hfsdev_stat,                                ///< Symlinks aren't supported, so we'll just alias lstat() to stat().
-    .utimes_r     = rodev_utimes,                               ///< Not supported by Hash FS sections.
-    .fpathconf_r  = rodev_fpathconf,                            ///< Not supported by Hash FS sections.
-    .pathconf_r   = rodev_pathconf,                             ///< Not supported by Hash FS sections.
-    .symlink_r    = rodev_symlink,                              ///< Not supported by Hash FS sections.
-    .readlink_r   = rodev_readlink                              ///< Not supported by Hash FS sections.
+    .chmod_r      = rodev_chmod,
+    .fchmod_r     = rodev_fchmod,
+    .rmdir_r      = rodev_rmdir,
+    .lstat_r      = hfsdev_stat,
+    .utimes_r     = rodev_utimes,
+    .fpathconf_r  = rodev_fpathconf,
+    .pathconf_r   = rodev_pathconf,
+    .symlink_r    = rodev_symlink,
+    .readlink_r   = rodev_readlink
 };
 
 const devoptab_t *hfsdev_get_devoptab()
@@ -112,18 +104,12 @@ static int hfsdev_open(struct _reent *r, void *fd, const char *path, int flags, 
     HFS_DEV_INIT_FILE_VARS;
     HFS_DEV_INIT_FS_ACCESS;
 
-    /* Validate input. */
     if ((flags & (O_WRONLY | O_RDWR | O_APPEND | O_CREAT | O_TRUNC | O_EXCL))) DEVOPTAB_SET_ERROR_AND_EXIT(EROFS);
 
-    /* Get truncated path. */
     if (!(path = hfsdev_get_truncated_path(r, path))) DEVOPTAB_EXIT;
 
-    //LOG_MSG_DEBUG("Opening \"%s:/%s\" with flags 0x%X.", dev_ctx->name, path, flags);
-
-    /* Reset file descriptor. */
     memset(file, 0, sizeof(HashFileSystemFileState));
 
-    /* Get information about the requested Hash FS entry. */
     if (!hfsGetEntryIndexByName(fs_ctx, path, &(file->index)) || !(file->hfs_entry = hfsGetEntryByIndex(fs_ctx, file->index)) || \
         !(file->name = hfsGetEntryNameByIndex(fs_ctx, file->index))) DEVOPTAB_SET_ERROR(ENOENT);
 
@@ -136,9 +122,6 @@ static int hfsdev_close(struct _reent *r, void *fd)
 {
     HFS_DEV_INIT_FILE_VARS;
 
-    //LOG_MSG_DEBUG("Closing \"%s:/%s\".", dev_ctx->name, file->name);
-
-    /* Reset file descriptor. */
     memset(file, 0, sizeof(HashFileSystemFileState));
 
 end:
@@ -151,15 +134,10 @@ static ssize_t hfsdev_read(struct _reent *r, void *fd, char *ptr, size_t len)
     HFS_DEV_INIT_FILE_VARS;
     HFS_DEV_INIT_FS_ACCESS;
 
-    /* Sanity check. */
     if (!ptr || !len) DEVOPTAB_SET_ERROR_AND_EXIT(EINVAL);
 
-    //LOG_MSG_DEBUG("Reading 0x%lX byte(s) at offset 0x%lX from \"%s:/%s\".", len, file->offset, dev_ctx->name, file->name);
-
-    /* Read file data. */
     if (!hfsReadEntryData(fs_ctx, file->hfs_entry, ptr, len, file->offset)) DEVOPTAB_SET_ERROR_AND_EXIT(EIO);
 
-    /* Adjust offset. */
     file->offset += len;
 
 end:
@@ -173,33 +151,26 @@ static off_t hfsdev_seek(struct _reent *r, void *fd, off_t pos, int dir)
 
     HFS_DEV_INIT_FILE_VARS;
 
-    /* Find the offset to seek from. */
     switch(dir)
     {
-        case SEEK_SET:  /* Set absolute position relative to zero (start offset). */
+        case SEEK_SET:
             break;
-        case SEEK_CUR:  /* Set position relative to the current position. */
+        case SEEK_CUR:
             offset = (off_t)file->offset;
             break;
-        case SEEK_END:  /* Set position relative to EOF. */
+        case SEEK_END:
             offset = (off_t)file->hfs_entry->size;
             break;
-        default:        /* Invalid option. */
+        default:
             DEVOPTAB_SET_ERROR_AND_EXIT(EINVAL);
     }
 
-    /* Don't allow negative seeks beyond the beginning of file. */
     if (pos < 0 && offset < -pos) DEVOPTAB_SET_ERROR_AND_EXIT(EINVAL);
 
-    /* Calculate actual offset. */
     offset += pos;
 
-    /* Don't allow positive seeks beyond the end of file. */
     if (offset > (off_t)file->hfs_entry->size) DEVOPTAB_SET_ERROR_AND_EXIT(EOVERFLOW);
 
-    //LOG_MSG_DEBUG("Seeking to offset 0x%lX from \"%s:/%s\".", offset, dev_ctx->name, file->name);
-
-    /* Adjust offset. */
     file->offset = (u64)offset;
 
 end:
@@ -211,12 +182,8 @@ static int hfsdev_fstat(struct _reent *r, void *fd, struct stat *st)
 {
     HFS_DEV_INIT_FILE_VARS;
 
-    /* Sanity check. */
     if (!st) DEVOPTAB_SET_ERROR_AND_EXIT(EINVAL);
 
-    //LOG_MSG_DEBUG("Getting file stats for \"%s:/%s\".", dev_ctx->name, file->name);
-
-    /* Fill stat info. */
     hfsdev_fill_stat(st, file->index, file->hfs_entry, dev_ctx->mount_time);
 
 end:
@@ -232,18 +199,12 @@ static int hfsdev_stat(struct _reent *r, const char *file, struct stat *st)
     DEVOPTAB_INIT_VARS;
     HFS_DEV_INIT_FS_ACCESS;
 
-    /* Sanity check. */
     if (!st) DEVOPTAB_SET_ERROR_AND_EXIT(EINVAL);
 
-    /* Get truncated path. */
     if (!(file = hfsdev_get_truncated_path(r, file))) DEVOPTAB_EXIT;
 
-    //LOG_MSG_DEBUG("Getting file stats for \"%s:/%s\".", dev_ctx->name, file);
-
-    /* Get information about the requested Hash FS entry. */
     if (!hfsGetEntryIndexByName(fs_ctx, file, &index) || !(hfs_entry = hfsGetEntryByIndex(fs_ctx, index))) DEVOPTAB_SET_ERROR_AND_EXIT(ENOENT);
 
-    /* Fill stat info. */
     hfsdev_fill_stat(st, index, hfs_entry, dev_ctx->mount_time);
 
 end:
@@ -257,17 +218,11 @@ static DIR_ITER *hfsdev_diropen(struct _reent *r, DIR_ITER *dirState, const char
 
     HFS_DEV_INIT_DIR_VARS;
 
-    /* Get truncated path. */
-    /* We can only work with the FS root here, so we won't accept anything else. */
     if (!(path = hfsdev_get_truncated_path(r, path))) DEVOPTAB_EXIT;
     if (*path) DEVOPTAB_SET_ERROR_AND_EXIT(ENOENT);
 
-    //LOG_MSG_DEBUG("Opening directory \"%s:/\".", dev_ctx->name);
-
-    /* Reset directory state. */
     memset(dir, 0, sizeof(HashFileSystemDirectoryState));
 
-    /* Update return value. */
     ret = dirState;
 
 end:
@@ -279,9 +234,6 @@ static int hfsdev_dirreset(struct _reent *r, DIR_ITER *dirState)
 {
     HFS_DEV_INIT_DIR_VARS;
 
-    //LOG_MSG_DEBUG("Resetting directory state for \"%s:/\".", dev_ctx->name);
-
-    /* Reset directory state. */
     dir->state = 0;
     dir->index = 0;
 
@@ -298,42 +250,32 @@ static int hfsdev_dirnext(struct _reent *r, DIR_ITER *dirState, char *filename, 
     HFS_DEV_INIT_DIR_VARS;
     HFS_DEV_INIT_FS_ACCESS;
 
-    /* Sanity check. */
     if (!filename || !filestat) DEVOPTAB_SET_ERROR_AND_EXIT(EINVAL);
-
-    //LOG_MSG_DEBUG("Getting info for next directory entry in \"%s:/\" (state %u, index %u).", dev_ctx->name, dir->state, dir->index);
 
     if (dir->state < 2)
     {
-        /* Fill bogus directory entry. */
         memset(filestat, 0, sizeof(struct stat));
 
-        filestat->st_nlink = (2 + hfsGetEntryCount(fs_ctx)); // One for self, one for parent.
+        filestat->st_nlink = (2 + hfsGetEntryCount(fs_ctx));
         filestat->st_mode = (S_IFDIR | S_IRUSR | S_IRGRP | S_IROTH);
         filestat->st_atime = filestat->st_mtime = filestat->st_ctime = dev_ctx->mount_time;
 
         sprintf(filename, "%s", dir->state == 0 ? "." : "..");
 
-        /* Update state. */
         dir->state++;
 
         DEVOPTAB_EXIT;
     }
 
-    /* Check if we haven't reached EOD. */
     if (dir->index >= hfsGetEntryCount(fs_ctx)) DEVOPTAB_SET_ERROR_AND_EXIT(ENOENT);
 
-    /* Get Hash FS entry. */
     if (!(hfs_entry = hfsGetEntryByIndex(fs_ctx, dir->index)) || !(fname = hfsGetEntryName(fs_ctx, hfs_entry))) DEVOPTAB_SET_ERROR_AND_EXIT(EIO);
     if (strlen(fname) > NAME_MAX) DEVOPTAB_SET_ERROR_AND_EXIT(ENAMETOOLONG);
 
-    /* Copy filename. */
     sprintf(filename, "%s", fname);
 
-    /* Fill stat info. */
     hfsdev_fill_stat(filestat, dir->index, hfs_entry, dev_ctx->mount_time);
 
-    /* Adjust index. */
     dir->index++;
 
 end:
@@ -345,9 +287,6 @@ static int hfsdev_dirclose(struct _reent *r, DIR_ITER *dirState)
 {
     HFS_DEV_INIT_DIR_VARS;
 
-    //LOG_MSG_DEBUG("Closing directory \"%s:/\".", dev_ctx->name);
-
-    /* Reset directory state. */
     memset(dir, 0, sizeof(HashFileSystemDirectoryState));
 
 end:
@@ -364,15 +303,10 @@ static int hfsdev_statvfs(struct _reent *r, const char *path, struct statvfs *bu
     DEVOPTAB_INIT_VARS;
     HFS_DEV_INIT_FS_ACCESS;
 
-    /* Sanity check. */
     if (!buf) DEVOPTAB_SET_ERROR_AND_EXIT(EINVAL);
 
-    //LOG_MSG_DEBUG("Getting filesystem stats for \"%s:\".", dev_ctx->name);
-
-    /* Get Hash FS total data size. */
     if (!hfsGetTotalDataSize(fs_ctx, &ext_fs_size)) DEVOPTAB_SET_ERROR_AND_EXIT(EIO);
 
-    /* Fill filesystem stats. */
     memset(buf, 0, sizeof(struct statvfs));
 
     buf->f_bsize = 1;
@@ -404,26 +338,20 @@ static const char *hfsdev_get_truncated_path(struct _reent *r, const char *path)
 
     if (!r || !path || !*path) DEVOPTAB_SET_ERROR_AND_EXIT(EINVAL);
 
-    //LOG_MSG_DEBUG("Input path: \"%s\".", path);
-
-    /* Move the path pointer to the start of the actual path. */
     do {
         units = decode_utf8(&code, p);
         if (units < 0) DEVOPTAB_SET_ERROR_AND_EXIT(EILSEQ);
         p += units;
     } while(code >= ' ' && code != ':');
 
-    /* We found a colon; p points to the actual path. */
     if (code == ':') path = (const char*)p;
 
-    /* Skip the leading slash, if available. */
     if (path[0] == '/')
     {
         path++;
         path_sep_skipped = true;
     }
 
-    /* Make sure there are no more colons or slashes and that the remainder of the string is valid UTF-8. */
     p = (const u8*)path;
 
     do {
@@ -433,12 +361,9 @@ static const char *hfsdev_get_truncated_path(struct _reent *r, const char *path)
         p += units;
     } while(code >= ' ');
 
-    /* Verify truncated path length. */
     len = strlen(path);
     if (!len && !path_sep_skipped) DEVOPTAB_SET_ERROR_AND_EXIT(EINVAL);
     if (len >= FS_MAX_PATH) DEVOPTAB_SET_ERROR_AND_EXIT(ENAMETOOLONG);
-
-    //LOG_MSG_DEBUG("Truncated path: \"%s\".", path);
 
 end:
     DEVOPTAB_RETURN_PTR(path);
@@ -446,11 +371,8 @@ end:
 
 static void hfsdev_fill_stat(struct stat *st, u32 index, const HashFileSystemEntry *hfs_entry, time_t mount_time)
 {
-    /* Clear stat struct. */
     memset(st, 0, sizeof(struct stat));
 
-    /* Fill stat struct. */
-    /* We're always dealing with a file entry. */
     st->st_ino = index;
     st->st_mode = (S_IFREG | S_IRUSR | S_IRGRP | S_IROTH);
     st->st_nlink = 1;

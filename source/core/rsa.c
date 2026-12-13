@@ -28,8 +28,6 @@
 #include <mbedtls/ctr_drbg.h>
 #include <mbedtls/pk.h>
 
-/* Function prototypes. */
-
 static bool rsa2048VerifySha256BasedSignature(const void *data, size_t data_size, const void *signature, const void *modulus, const void *public_exponent, size_t public_exponent_size, \
                                               bool use_pss);
 
@@ -61,12 +59,10 @@ bool rsa2048OaepDecrypt(void *dst, size_t dst_size, const void *signature, const
     int mbedtls_ret = 0;
     bool ret = false;
 
-    /* Initialize contexts. */
     mbedtls_entropy_init(&entropy);
     mbedtls_ctr_drbg_init(&ctr_drbg);
     mbedtls_rsa_init(&rsa, MBEDTLS_RSA_PKCS_V21, MBEDTLS_MD_SHA256);
 
-    /* Seed the random number generator. */
     mbedtls_ret = mbedtls_ctr_drbg_seed(&ctr_drbg, mbedtls_entropy_func, &entropy, (const u8*)pers, strlen(pers));
     if (mbedtls_ret != 0)
     {
@@ -74,7 +70,6 @@ bool rsa2048OaepDecrypt(void *dst, size_t dst_size, const void *signature, const
         goto end;
     }
 
-    /* Import RSA parameters. */
     mbedtls_ret = mbedtls_rsa_import_raw(&rsa, (const u8*)modulus, RSA2048_BYTES, NULL, 0, NULL, 0, (const u8*)private_exponent, private_exponent_size, (const u8*)public_exponent, public_exponent_size);
     if (mbedtls_ret != 0)
     {
@@ -82,7 +77,6 @@ bool rsa2048OaepDecrypt(void *dst, size_t dst_size, const void *signature, const
         goto end;
     }
 
-    /* Derive RSA prime factors. */
     mbedtls_ret = mbedtls_rsa_complete(&rsa);
     if (mbedtls_ret != 0)
     {
@@ -90,7 +84,6 @@ bool rsa2048OaepDecrypt(void *dst, size_t dst_size, const void *signature, const
         goto end;
     }
 
-    /* Perform RSA-OAEP decryption. */
     mbedtls_ret = mbedtls_rsa_rsaes_oaep_decrypt(&rsa, mbedtls_ctr_drbg_random, &ctr_drbg, MBEDTLS_RSA_PRIVATE, (const u8*)label, label_size, out_size, (const u8*)signature, (u8*)dst, dst_size);
     if (mbedtls_ret != 0)
     {
@@ -122,10 +115,8 @@ static bool rsa2048VerifySha256BasedSignature(const void *data, size_t data_size
     u8 hash[SHA256_HASH_SIZE] = {0};
     bool ret = false;
 
-    /* Initialize RSA context. */
     mbedtls_rsa_init(&rsa, use_pss ? MBEDTLS_RSA_PKCS_V21 : MBEDTLS_RSA_PKCS_V15, MBEDTLS_MD_SHA256);
 
-    /* Import RSA parameters. */
     mbedtls_ret = mbedtls_rsa_import_raw(&rsa, (const u8*)modulus, RSA2048_BYTES, NULL, 0, NULL, 0, NULL, 0, (const u8*)public_exponent, public_exponent_size);
     if (mbedtls_ret != 0)
     {
@@ -133,10 +124,8 @@ static bool rsa2048VerifySha256BasedSignature(const void *data, size_t data_size
         goto end;
     }
 
-    /* Calculate SHA-256 checksum for the input data. */
     sha256CalculateHash(hash, data, data_size);
 
-    /* Verify signature. */
     mbedtls_ret = (use_pss ? mbedtls_rsa_rsassa_pss_verify(&rsa, NULL, NULL, MBEDTLS_RSA_PUBLIC, MBEDTLS_MD_SHA256, SHA256_HASH_SIZE, hash, (const u8*)signature) : \
                              mbedtls_rsa_rsassa_pkcs1_v15_verify(&rsa, NULL, NULL, MBEDTLS_RSA_PUBLIC, MBEDTLS_MD_SHA256, SHA256_HASH_SIZE, hash, (const u8*)signature));
     if (mbedtls_ret != 0)

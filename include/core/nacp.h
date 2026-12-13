@@ -30,9 +30,8 @@
 extern "C" {
 #endif
 
-#define NACP_MAX_ICON_SIZE  0x20000 /* 128 KiB. */
+#define NACP_MAX_ICON_SIZE  0x20000
 
-/// Indexes used to access NACP Title structs.
 typedef enum : u8 {
     NacpLanguage_AmericanEnglish        = 0,
     NacpLanguage_BritishEnglish         = 1,
@@ -52,13 +51,11 @@ typedef enum : u8 {
     NacpLanguage_BrazilianPortuguese    = 15,
     NacpLanguage_Polish                 = 16,
     NacpLanguage_Thai                   = 17,
-    NacpLanguage_Count                  = 18,                                 ///< Total values supported by this enum.
+    NacpLanguage_Count                  = 18,
 
-    /// Old.
     NacpLanguage_Taiwanese              = NacpLanguage_TraditionalChinese,
     NacpLanguage_Chinese                = NacpLanguage_SimplifiedChinese,
 
-    /// Used exclusively for NacpTitles.
     NacpLanguage_Format0EntryCount      = 16,
     NacpLanguage_Format1EntryCount      = 32
 } NacpLanguage;
@@ -71,16 +68,16 @@ typedef struct {
 NXDT_ASSERT(NacpTitle, 0x300);
 
 typedef struct {
-    u16 data_size;      ///< Size of the Zlib-compressed blob within 'data'.
-    u8 data[0x2FFE];    ///< Zlib-compressed blob, using wbits=-15.
+    u16 data_size;
+    u8 data[0x2FFE];
 } NacpTitleFormat1;
 
 NXDT_ASSERT(NacpTitleFormat1, 0x3000);
 
 typedef struct {
     union {
-        NacpTitle format0[NacpLanguage_Format0EntryCount];  // Used if titles_data_format is set to NacpTitlesDataFormat_Format0.
-        NacpTitleFormat1 format1;                           // Used if titles_data_format is set to NacpTitlesDataFormat_Format1. Supports twice as many title entries.
+        NacpTitle format0[NacpLanguage_Format0EntryCount];
+        NacpTitleFormat1 format1;
     };
 } NacpTitleBlock;
 
@@ -90,15 +87,14 @@ typedef enum : u8 {
     NacpStartupUserAccount_None                                       = 0,
     NacpStartupUserAccount_Required                                   = 1,
     NacpStartupUserAccount_RequiredWithNetworkServiceAccountAvailable = 2,
-    NacpStartupUserAccount_Count                                      = 3   ///< Total values supported by this enum.
+    NacpStartupUserAccount_Count                                      = 3
 } NacpStartupUserAccount;
 
 typedef enum : u8 {
     NacpUserAccountSwitchLock_Disable = 0,
     NacpUserAccountSwitchLock_Enable  = 1,
-    NacpUserAccountSwitchLock_Count   = 2,  ///< Total values supported by this enum.
+    NacpUserAccountSwitchLock_Count   = 2,
 
-    // Old.
     NacpTouchScreenUsage_None         = 0,
     NacpTouchScreenUsage_Supported    = 1,
     NacpTouchScreenUsage_Required     = 2
@@ -107,15 +103,15 @@ typedef enum : u8 {
 typedef enum : u8 {
     NacpAddOnContentRegistrationType_AllOnLaunch = 0,
     NacpAddOnContentRegistrationType_OnDemand    = 1,
-    NacpAddOnContentRegistrationType_Count       = 2    ///< Total values supported by this enum.
+    NacpAddOnContentRegistrationType_Count       = 2
 } NacpAddOnContentRegistrationType;
 
 typedef enum : u32 {
     NacpAttribute_None                     = 0,
     NacpAttribute_Demo                     = BIT(0),
     NacpAttribute_RetailInteractiveDisplay = BIT(1),
-    NacpAttribute_DownloadPlay             = BIT(2),    ///< Removed.
-    NacpAttribute_Count                    = 3          ///< Total values supported by this enum.
+    NacpAttribute_DownloadPlay             = BIT(2),
+    NacpAttribute_Count                    = 3
 } NacpAttribute;
 
 typedef enum : u32 {
@@ -138,9 +134,8 @@ typedef enum : u32 {
     NacpSupportedLanguage_BrazilianPortuguese  = BIT(NacpLanguage_BrazilianPortuguese),
     NacpSupportedLanguage_Polish               = BIT(NacpLanguage_Polish),
     NacpSupportedLanguage_Thai                 = BIT(NacpLanguage_Thai),
-    NacpSupportedLanguage_Count                = NacpLanguage_Count,                        ///< Total values supported by this enum.
+    NacpSupportedLanguage_Count                = NacpLanguage_Count,
 
-    ///< Old.
     NacpSupportedLanguage_Taiwanese            = NacpSupportedLanguage_TraditionalChinese,
     NacpSupportedLanguage_Chinese              = NacpSupportedLanguage_SimplifiedChinese
 } NacpSupportedLanguage;
@@ -148,22 +143,21 @@ typedef enum : u32 {
 typedef enum : u32 {
     NacpParentalControl_None              = 0,
     NacpParentalControl_FreeCommunication = BIT(0),
-    NacpParentalControl_Count             = 1       ///< Total values supported by this enum.
+    NacpParentalControl_Count             = 1
 } NacpParentalControl;
 
 typedef enum : u8 {
     NacpScreenshot_Allow = 0,
     NacpScreenshot_Deny  = 1,
-    NacpScreenshot_Count = 2    ///< Total values supported by this enum.
+    NacpScreenshot_Count = 2
 } NacpScreenshot;
 
 typedef enum : u8 {
     NacpVideoCapture_Disable = 0,
     NacpVideoCapture_Manual  = 1,
     NacpVideoCapture_Enable  = 2,
-    NacpVideoCapture_Count   = 3,                           ///< Total values supported by this enum.
+    NacpVideoCapture_Count   = 3,
 
-    /// Old.
     NacpVideoCapture_Deny    = NacpVideoCapture_Disable,
     NacpVideoCapture_Allow   = NacpVideoCapture_Manual
 } NacpVideoCapture;
@@ -171,7 +165,7 @@ typedef enum : u8 {
 typedef enum : u8 {
     NacpDataLossConfirmation_None     = 0,
     NacpDataLossConfirmation_Required = 1,
-    NacpDataLossConfirmation_Count    = 2   ///< Total values supported by this enum.
+    NacpDataLossConfirmation_Count    = 2
 } NacpDataLossConfirmation;
 
 typedef enum : u8 {
@@ -179,13 +173,11 @@ typedef enum : u8 {
     NacpPlayLogPolicy_LogOnly = 1,
     NacpPlayLogPolicy_None    = 2,
     NacpPlayLogPolicy_Closed  = 3,
-    NacpPlayLogPolicy_Count   = 4,                      ///< Total values supported by this enum.
+    NacpPlayLogPolicy_Count   = 4,
 
-    /// Old.
     NacpPlayLogPolicy_All     = NacpPlayLogPolicy_Open
 } NacpPlayLogPolicy;
 
-/// Indexes used to access NACP RatingAge info.
 typedef enum : u8 {
     NacpRatingAgeOrganization_CERO         = 0,
     NacpRatingAgeOrganization_GRACGCRB     = 1,
@@ -200,7 +192,7 @@ typedef enum : u8 {
     NacpRatingAgeOrganization_ACB          = 10,
     NacpRatingAgeOrganization_OFLC         = 11,
     NacpRatingAgeOrganization_IARCGeneric  = 12,
-    NacpRatingAgeOrganization_Count        = 13     ///< Total values supported by this enum.
+    NacpRatingAgeOrganization_Count        = 13
 } NacpRatingAgeOrganization;
 
 typedef struct {
@@ -224,29 +216,29 @@ NXDT_ASSERT(NacpRatingAge, 0x20);
 
 typedef enum : u8 {
     NacpLogoType_LicensedByNintendo    = 0,
-    NacpLogoType_DistributedByNintendo = 1, ///< Removed.
+    NacpLogoType_DistributedByNintendo = 1,
     NacpLogoType_Nintendo              = 2,
-    NacpLogoType_Count                 = 3  ///< Total values supported by this enum.
+    NacpLogoType_Count                 = 3
 } NacpLogoType;
 
 typedef enum : u8 {
     NacpLogoHandling_Auto   = 0,
     NacpLogoHandling_Manual = 1,
-    NacpLogoHandling_Count  = 2     ///< Total values supported by this enum.
+    NacpLogoHandling_Count  = 2
 } NacpLogoHandling;
 
 typedef enum : u8 {
     NacpRuntimeAddOnContentInstall_Deny                                       = 0,
     NacpRuntimeAddOnContentInstall_AllowAppend                                = 1,
     NacpRuntimeAddOnContentInstall_AllowAppendButDontDownloadWhenUsingNetwork = 2,
-    NacpRuntimeAddOnContentInstall_Count                                      = 3   ///< Total values supported by this enum.
+    NacpRuntimeAddOnContentInstall_Count                                      = 3
 } NacpRuntimeAddOnContentInstall;
 
 typedef enum : u8 {
     NacpRuntimeParameterDelivery_Always                   = 0,
     NacpRuntimeParameterDelivery_AlwaysIfUserStateMatched = 1,
     NacpRuntimeParameterDelivery_OnRestart                = 2,
-    NacpRuntimeParameterDelivery_Count                    = 3   ///< Total values supported by this enum.
+    NacpRuntimeParameterDelivery_Count                    = 3
 } NacpRuntimeParameterDelivery;
 
 typedef enum : u8 {
@@ -254,62 +246,62 @@ typedef enum : u8 {
     NacpAppropriateAgeForChina_Age8  = 1,
     NacpAppropriateAgeForChina_Age12 = 2,
     NacpAppropriateAgeForChina_Age16 = 3,
-    NacpAppropriateAgeForChina_Count = 4    ///< Total values supported by this enum.
+    NacpAppropriateAgeForChina_Count = 4
 } NacpAppropriateAgeForChina;
 
 typedef enum : u8 {
     NacpUndecidedParameter75b8b_A     = 0,
     NacpUndecidedParameter75b8b_B     = 1,
-    NacpUndecidedParameter75b8b_Count = 2   ///< Total values supported by this enum.
+    NacpUndecidedParameter75b8b_Count = 2
 } NacpUndecidedParameter75b8b;
 
 typedef enum : u8 {
     NacpCrashReport_Deny  = 0,
     NacpCrashReport_Allow = 1,
-    NacpCrashReport_Count = 2   ///< Total values supported by this enum.
+    NacpCrashReport_Count = 2
 } NacpCrashReport;
 
 typedef enum : u8 {
     NacpHdcp_None     = 0,
     NacpHdcp_Required = 1,
-    NacpHdcp_Count    = 2   ///< Total values supported by this enum.
+    NacpHdcp_Count    = 2
 } NacpHdcp;
 
 typedef enum : u8 {
     NacpStartupUserAccountOption_None       = 0,
     NacpStartupUserAccountOption_IsOptional = BIT(0),
-    NacpStartupUserAccountOption_Count      = 1         ///< Total values supported by this enum.
+    NacpStartupUserAccountOption_Count      = 1
 } NacpStartupUserAccountOption;
 
 typedef enum : u8 {
     NacpRuntimeUpgrade_Deny  = 0,
     NacpRuntimeUpgrade_Allow = 1,
-    NacpRuntimeUpgrade_Count = 2    ///< Total values supported by this enum.
+    NacpRuntimeUpgrade_Count = 2
 } NacpRuntimeUpgrade;
 
 typedef enum : u32 {
     NacpSupportingLimitedApplicationLicenses_None  = 0,
     NacpSupportingLimitedApplicationLicenses_Demo  = BIT(0),
-    NacpSupportingLimitedApplicationLicenses_Count = 1          ///< Total values supported by this enum.
+    NacpSupportingLimitedApplicationLicenses_Count = 1
 } NacpSupportingLimitedApplicationLicenses;
 
 typedef enum : u8 {
     NacpPlayLogQueryCapability_None      = 0,
     NacpPlayLogQueryCapability_WhiteList = 1,
     NacpPlayLogQueryCapability_All       = 2,
-    NacpPlayLogQueryCapability_Count     = 3    ///< Total values supported by this enum.
+    NacpPlayLogQueryCapability_Count     = 3
 } NacpPlayLogQueryCapability;
 
 typedef enum : u8 {
     NacpRepair_None                   = 0,
     NacpRepair_SuppressGameCardAccess = BIT(0),
-    NacpRepair_Count                  = 1       ///< Total values supported by this enum.
+    NacpRepair_Count                  = 1
 } NacpRepair;
 
 typedef enum : u8 {
     NacpRequiredNetworkServiceLicenseOnLaunch_None   = 0,
     NacpRequiredNetworkServiceLicenseOnLaunch_Common = BIT(0),
-    NacpRequiredNetworkServiceLicenseOnLaunch_Count  = 1        ///< Total values supported by this enum.
+    NacpRequiredNetworkServiceLicenseOnLaunch_Count  = 1
 } NacpRequiredNetworkServiceLicenseOnLaunch;
 
 typedef enum : u8 {
@@ -318,21 +310,21 @@ typedef enum : u8 {
 } NacpApplicationErrorCodePrefix;
 
 typedef enum : u8 {
-    NacpTitlesDataFormat_Format0 = 0,   ///< 16 uncompressed entries.
-    NacpTitlesDataFormat_Format1 = 1,   ///< 32 Zlib-compressed (deflate) entries.
-    NacpTitlesDataFormat_Count   = 2    ///< Total values supported by this enum.
+    NacpTitlesDataFormat_Format0 = 0,
+    NacpTitlesDataFormat_Format1 = 1,
+    NacpTitlesDataFormat_Count   = 2
 } NacpTitlesDataFormat;
 
 typedef enum : u8 {
     NacpApparentPlatform_NX    = 0,
     NacpApparentPlatform_Ounce = 1,
-    NacpApparentPlatform_Count = 2  ///< Total values supported by this enum.
+    NacpApparentPlatform_Count = 2
 } NacpApparentPlatform;
 
 typedef enum : u64 {
     NacpJitConfigurationFlag_None      = 0,
     NacpJitConfigurationFlag_IsEnabled = BITL(0),
-    NacpJitConfigurationFlag_Count     = 1          ///< Total values supported by this enum.
+    NacpJitConfigurationFlag_Count     = 1
 } NacpJitConfigurationFlag;
 
 typedef struct {
@@ -363,28 +355,27 @@ NXDT_ASSERT(NacpRequiredAddOnContentsSetBinaryDescriptor, 0x40);
 typedef enum : u8 {
     NacpPlayReportPermission_None            = 0,
     NacpPlayReportPermission_TargetMarketing = BIT(0),
-    NacpPlayReportPermission_Count           = 1        ///< Total values supported by this enum.
+    NacpPlayReportPermission_Count           = 1
 } NacpPlayReportPermission;
 
 typedef enum : u8 {
     NacpCrashScreenshotForProd_Deny  = 0,
     NacpCrashScreenshotForProd_Allow = 1,
-    NacpCrashScreenshotForProd_Count = 2    ///< Total values supported by this enum.
+    NacpCrashScreenshotForProd_Count = 2
 } NacpCrashScreenshotForProd;
 
 typedef enum : u8 {
     NacpCrashScreenshotForDev_Deny  = 0,
     NacpCrashScreenshotForDev_Allow = 1,
-    NacpCrashScreenshotForDev_Count = 2     ///< Total values supported by this enum.
+    NacpCrashScreenshotForDev_Count = 2
 } NacpCrashScreenshotForDev;
 
 typedef enum : u8 {
     NacpContentsAvailabilityTransitionPolicy_NoPolicy   = 0,
     NacpContentsAvailabilityTransitionPolicy_Stable     = 1,
     NacpContentsAvailabilityTransitionPolicy_Changeable = 2,
-    NacpContentsAvailabilityTransitionPolicy_Count      = 3,                                                    ///< Total values supported by this enum.
+    NacpContentsAvailabilityTransitionPolicy_Count      = 3,
 
-    // Old.
     NacpContentsAvailabilityTransitionPolicy_Legacy     = NacpContentsAvailabilityTransitionPolicy_NoPolicy
 } NacpContentsAvailabilityTransitionPolicy;
 
@@ -405,7 +396,7 @@ NXDT_ASSERT(NacpApplicationControlDataConditionData, 0x10);
 
 #pragma pack(push, 1)
 typedef struct {
-    u64 type;                                           ///< TODO: add enum with values.
+    u64 type;
     NacpApplicationControlDataConditionData data[0x8];
     u8 count;
 } NacpApplicationControlDataConditionStruct;
@@ -416,7 +407,7 @@ NXDT_ASSERT(NacpApplicationControlDataConditionStruct, 0x89);
 typedef enum : u8 {
     NacpAlbumFileExport_Allow = 0,
     NacpAlbumFileExport_Deny  = 1,
-    NacpAlbumFileExport_Count = 2   ///< Total values supported by this enum.
+    NacpAlbumFileExport_Count = 2
 } NacpAlbumFileExport;
 
 typedef struct {
@@ -474,8 +465,8 @@ typedef struct {
     u8 program_index;
     NacpRequiredNetworkServiceLicenseOnLaunch required_network_service_license_on_launch;
     NacpApplicationErrorCodePrefix application_error_code_prefix;
-    NacpTitlesDataFormat titles_data_format;                                                        ///< TODO: add to XML generation.
-    u8 acd_index;                                                                                   ///< Application Control Data index. Used to access `Acd_{idx}` subdirectories within the Control NCA RomFS.
+    NacpTitlesDataFormat titles_data_format;
+    u8 acd_index;
     NacpApparentPlatform apparent_platform;
     NacpNeighborDetectionClientConfiguration neighbor_detection_client_configuration;
     NacpJitConfiguration jit_configuration;
@@ -484,82 +475,56 @@ typedef struct {
     NacpCrashScreenshotForProd crash_screenshot_for_prod;
     NacpCrashScreenshotForDev crash_screenshot_for_dev;
     NacpContentsAvailabilityTransitionPolicy contents_availability_transition_policy;
-    NacpSupportedLanguage supported_language_flag_for_nx_addon;                                     ///< TODO: add to XML generation.
+    NacpSupportedLanguage supported_language_flag_for_nx_addon;
     NacpAccessibleLaunchRequiredVersion accessible_launch_required_version;
-    NacpApplicationControlDataConditionStruct application_control_data_condition;                   ///< Used for Switch 2 upgrade packs, which are distributed as AddOnContent titles. TODO: add to XML generation.
-    u8 initial_program_index;                                                                       ///< TODO: add to XML generation.
+    NacpApplicationControlDataConditionStruct application_control_data_condition;
+    u8 initial_program_index;
     u8 reserved_2[0x2];
-    u8 accessible_program_index_flags[0x4];                                                         ///< TODO: add structure / enum / XML generation.
+    u8 accessible_program_index_flags[0x4];
     NacpAlbumFileExport album_file_export;
-    u8 supress_force_console_mode;                                                                  ///< TODO: add enum with values / XML generation.
+    u8 supress_force_console_mode;
     u8 reserved_3[0x6];
-    u8 save_data_certificate_bytes[0x80];                                                           ///< TODO: add structure / XML generation.
-    u8 has_in_game_voice_chat;                                                                      ///< TODO: add enum with values / XML generation.
+    u8 save_data_certificate_bytes[0x80];
+    u8 has_in_game_voice_chat;
     u8 reserved_4[0x3];
-    u8 supported_extra_add_on_content_flag[0x4];                                                    ///< TODO: add structure / enum / XML generation.
-    u8 has_karaoke_feature;                                                                         ///< TODO: add structure / enum / XML generation.
-    u8 stream_play_save_data_key_type;                                                              ///< TODO: add enum with values / XML generation.
+    u8 supported_extra_add_on_content_flag[0x4];
+    u8 has_karaoke_feature;
+    u8 stream_play_save_data_key_type;
     u8 reserved_5[0x696];
-    u8 platform_specific_region[0x400];                                                             ///< TODO: add structure / XML generation.
+    u8 platform_specific_region[0x400];
 } NsApplicationControlProperty;
 
 NXDT_ASSERT(NsApplicationControlProperty, 0x4000);
 
 typedef struct {
     NacpLanguage language;
-    u64 icon_size;          ///< JPEG icon size. Must not exceed NACP_MAX_ICON_SIZE.
-    u8 *icon_data;          ///< Pointer to a dynamically allocated buffer that holds the JPEG icon data.
+    u64 icon_size;
+    u8 *icon_data;
 } NacpIconContext;
 
 typedef struct {
-    NcaContext *nca_ctx;                            ///< Pointer to the NCA context for the Control NCA from which NACP data is retrieved.
-    RomFileSystemContext romfs_ctx;                 ///< RomFileSystemContext for the Control NCA FS section #0, which is where the NACP is stored.
-    const RomFileSystemFileEntry *romfs_file_entry; ///< RomFileSystemFileEntry for the NACP in the Control NCA FS section #0. Used to generate a RomFileSystemFileEntryPatch if needed.
-    RomFileSystemFileEntryPatch nca_patch;          ///< RomFileSystemFileEntryPatch generated if NACP modifications are needed. Used to seamlessly replace Control NCA data while writing it.
-                                                    ///< Bear in mind that generating a patch modifies the NCA context.
-    NsApplicationControlProperty *data;             ///< Pointer to a dynamically allocated buffer that holds the full NACP.
-    NacpTitle *titles;                              ///< Pointer to a dynamically allocated buffer that holds the decompressed title entries.
-    u8 data_hash[SHA256_HASH_SIZE];                 ///< SHA-256 checksum calculated over the whole NACP. Used to determine if NcaHierarchicalSha256Patch generation is truly needed.
-    u8 icon_count;                                  ///< NACP icon count. May be zero if no icons are available.
-    NacpIconContext *icon_ctx;                      ///< Pointer to a dynamically allocated buffer that holds 'icon_count' NACP icon contexts. May be NULL if no icons are available.
-    char *authoring_tool_xml;                       ///< Pointer to a dynamically allocated, NULL-terminated buffer that holds AuthoringTool-like XML data.
-                                                    ///< This is always NULL unless nacpGenerateAuthoringToolXml() is used on this NacpContext.
-    u64 authoring_tool_xml_size;                    ///< Size for the AuthoringTool-like XML. This is essentially the same as using strlen() on 'authoring_tool_xml'.
-                                                    ///< This is always 0 unless nacpGenerateAuthoringToolXml() is used on this NacpContext.
+    NcaContext *nca_ctx;
+    RomFileSystemContext romfs_ctx;
+    const RomFileSystemFileEntry *romfs_file_entry;
+    RomFileSystemFileEntryPatch nca_patch;
+    NsApplicationControlProperty *data;
+    NacpTitle *titles;
+    u8 data_hash[SHA256_HASH_SIZE];
+    u8 icon_count;
+    NacpIconContext *icon_ctx;
+    char *authoring_tool_xml;
+    u64 authoring_tool_xml_size;
 } NacpContext;
 
-/// Initializes a NacpContext using a previously initialized NcaContext (which must belong to a Control NCA).
 bool nacpInitializeContext(NacpContext *out, NcaContext *nca_ctx);
 
-/// Changes flags in the NACP from the input NacpContext and generates a RomFS file entry patch if needed.
-/// If 'patch_sua' is true, StartupUserAccount is set to None, the IsOptional bit in StartupUserAccountOption is cleared and UserAccountSwitchLock is set to Disable.
-/// If 'patch_screenshot' is true, Screenshot is set to Allow.
-/// If 'patch_video_capture' is true, VideoCapture is set to Enable.
-/// If 'patch_hdcp' is true, Hdcp is set to None.
 bool nacpGenerateNcaPatch(NacpContext *nacp_ctx, bool patch_sua, bool patch_screenshot, bool patch_video_capture, bool patch_hdcp);
 
-/// Writes data from the RomFS file entry patch in the input NacpContext to the provided buffer.
 void nacpWriteNcaPatch(NacpContext *nacp_ctx, void *buf, u64 buf_size, u64 buf_offset);
 
-/// Generates an AuthoringTool-like XML using information from a previously initialized NacpContext, as well as the Application/Patch version and the required system version.
-/// If the function succeeds, XML data and size will get saved to the 'authoring_tool_xml' and 'authoring_tool_xml_size' members from the NacpContext.
 bool nacpGenerateAuthoringToolXml(NacpContext *nacp_ctx, u32 version, u32 required_system_version);
 
-/// These functions return pointers to string representations of the input flag/value index (e.g. nacpGetLanguageString(NacpLanguage_AmericanEnglish) -> "AmericanEnglish").
-/// If the input flag/value index is invalid, "Unknown" will be returned.
-/// If dealing with a bitflag field such as:
-///     * NacpAttribute
-///     * NacpSupportedLanguage
-///     * NacpParentalControl
-///     * NacpStartupUserAccountOption
-///     * NacpSupportingLimitedApplicationLicenses
-///     * NacpRepair
-///     * NacpRequiredNetworkServiceLicenseOnLaunch
-///     * NacpJitConfigurationFlag
-///     * NacpPlayReportPermission
-/// Then, the provided value must be a 0-based index to the desired flag and not a bitmask from its enum (e.g. NacpAttribute_RetailInteractiveDisplay -> use 1 instead).
-
-const char *nacpGetLanguageString(NacpLanguage language); /// Can also be used for NacpSupportedLanguage flags with values from the NacpLanguage enum.
+const char *nacpGetLanguageString(NacpLanguage language);
 const char *nacpGetStartupUserAccountString(NacpStartupUserAccount startup_user_account);
 const char *nacpGetUserAccountSwitchLockString(NacpUserAccountSwitchLock user_account_switch_lock);
 const char *nacpGetAddOnContentRegistrationTypeString(NacpAddOnContentRegistrationType add_on_content_registration_type);
@@ -590,8 +555,6 @@ const char *nacpGetCrashScreenshotForProdString(NacpCrashScreenshotForProd crash
 const char *nacpGetCrashScreenshotForDevString(NacpCrashScreenshotForDev crash_screenshot_for_dev);
 const char *nacpGetContentsAvailabilityTransitionPolicyString(NacpContentsAvailabilityTransitionPolicy contents_availability_transition_policy);
 const char *nacpGetAlbumFileExportString(NacpAlbumFileExport album_file_export);
-
-/// Helper inline functions.
 
 NX_INLINE void nacpFreeContext(NacpContext *nacp_ctx)
 {
@@ -640,4 +603,4 @@ NX_INLINE bool nacpIsValidContext(const NacpContext *nacp_ctx)
 }
 #endif
 
-#endif /* __NACP_H__ */
+#endif

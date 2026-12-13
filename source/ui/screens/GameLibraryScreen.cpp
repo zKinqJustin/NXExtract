@@ -1,10 +1,3 @@
-/*
- * GameLibraryScreen.cpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #include "ui/screens/GameLibraryScreen.hpp"
 #include "app/AppSettings.hpp"
 #include "storage/PathUtils.hpp"
@@ -18,10 +11,6 @@
 #include <cmath>
 
 namespace nxextract::ui {
-
-// -----------------------------------------------------------------------------
-// GameGridView
-// -----------------------------------------------------------------------------
 
 GameGridView::~GameGridView() {
     clearCards();
@@ -79,8 +68,6 @@ void GameGridView::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned h
     (void)height;
     (void)style;
 
-    // Viewport culling + throttled cover texture decoding (max 4 visible JPEGs/frame)
-    // to prevent frame-1 stalls and VRAM spikes on large libraries or Applet Mode.
     int decodeBudget = 4;
     for (GameCard* card : m_cards) {
         int cy = card->getY();
@@ -140,10 +127,6 @@ brls::View* GameGridView::getNextFocus(brls::FocusDirection direction, brls::Vie
     return nullptr;
 }
 
-// -----------------------------------------------------------------------------
-// GameLibraryScreen
-// -----------------------------------------------------------------------------
-
 GameLibraryScreen::GameLibraryScreen() {
     m_sortMode = app::AppSettings::sortMode();
 
@@ -158,7 +141,6 @@ GameLibraryScreen::GameLibraryScreen() {
     updateSdFreeSpaceLabel();
     updateFooterHints();
 
-    // Controller actions available globally on the library screen
     this->registerAction("Suche", brls::Key::Y, [this]() {
         if (m_scanning.load()) return true;
         openSearchKeyboard();
@@ -193,7 +175,6 @@ GameLibraryScreen::GameLibraryScreen() {
         return false;
     }, true, true);
 
-    // Immediately start scanning installed user titles upon app launch
     startAsyncScan();
 }
 
@@ -238,7 +219,6 @@ void GameLibraryScreen::startAsyncScan() {
 
     m_scanThreadCreated = utilsCreateThread(&m_scanThread, &GameLibraryScreen::scanThreadEntry, this, -2);
     if (!m_scanThreadCreated) {
-        // Fallback synchronous scan if thread creation failed
         runScanThread();
     }
 }
@@ -320,7 +300,6 @@ void GameLibraryScreen::rebuildGrid() {
     m_gridView->setCards(std::move(cards));
     m_scrollView->invalidate(true);
 
-    // Only assign focus if this screen is currently the active topmost view on the stack
     const auto& viewStack = brls::Application::getViewStack();
     if (!viewStack.empty() && viewStack.back() == this) {
         if (brls::View* def = m_gridView->getDefaultFocus()) {
@@ -407,7 +386,6 @@ void GameLibraryScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsig
                              brls::Style* style, brls::FrameContext* ctx) {
     (void)style;
 
-    // Poll async scan completion safely on the main UI thread
     applyScanResultsIfReady();
 
     if (!m_scanning.load() && utilsAreDumpSubsystemsInitialized() && titles::TitleScanner::isGameCardStateUpdated()) {
@@ -420,13 +398,11 @@ void GameLibraryScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsig
     const float fh = static_cast<float>(height);
     const int fontRegular = ctx->fontStash->regular;
 
-    // Screen background
     nvgBeginPath(vg);
     nvgRect(vg, fx, fy, fw, fh);
     nvgFillColor(vg, a(Palette::background()));
     nvgFill(vg);
 
-    // Content area: either game grid, loading state, error state, or empty library message
     if (m_scanning.load()) {
         std::string stageText;
         mutexLock(&m_scanMutex);
@@ -440,7 +416,6 @@ void GameLibraryScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsig
         float cx = fx + fw * 0.5f;
         float cy = fy + static_cast<float>(kHeaderHeight) + (fh - kHeaderHeight - Footer::kHeight) * 0.46f;
 
-        // Animated ring spinner
         nvgBeginPath(vg);
         nvgCircle(vg, cx, cy, 28.0f);
         nvgStrokeColor(vg, a(Palette::border()));
@@ -470,7 +445,6 @@ void GameLibraryScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsig
         nvgFontFaceId(vg, fontRegular);
         nvgTextAlign(vg, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE);
 
-        // Split multi-line error into individual centered lines
         size_t pos = 0;
         int lineIdx = 0;
         while (pos <= m_scanError.size() && lineIdx < 6) {
@@ -521,7 +495,6 @@ void GameLibraryScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsig
         m_scrollView->frame(ctx);
     }
 
-    // Header bar (drawn on top of scrolling content)
     nvgBeginPath(vg);
     nvgRect(vg, fx, fy, fw, static_cast<float>(kHeaderHeight));
     nvgFillColor(vg, a(Palette::headerBg()));
@@ -534,7 +507,6 @@ void GameLibraryScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsig
 
     const float midY = fy + static_cast<float>(kHeaderHeight) * 0.5f;
 
-    // Brand mark pill + title
     NVGpaint badgeGrad = nvgLinearGradient(vg, fx + 34.0f, midY - 17.0f, fx + 70.0f, midY + 17.0f,
                                            a(Palette::accentPrimary()), a(Palette::accentGlow()));
     nvgBeginPath(vg);
@@ -553,7 +525,6 @@ void GameLibraryScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsig
     nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
     nvgText(vg, fx + 82.0f, midY, APP_TITLE, nullptr);
 
-    // Game count chip
     std::string countText = std::to_string(m_filteredIndices.size()) +
                             (m_filteredIndices.size() == 1 ? " Spiel" : " Spiele");
     float chipX = fx + 216.0f;
@@ -568,7 +539,6 @@ void GameLibraryScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsig
                                fontRegular, 13.5f, 11.0f) + 10.0f;
     }
 
-    // Right side status chips (SD free space, sort mode, optional Applet Mode warning)
     float rightX = fx + fw - 34.0f;
 
     auto drawRightChip = [&](const std::string& text, NVGcolor bg, NVGcolor fg) {
@@ -587,8 +557,7 @@ void GameLibraryScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsig
         drawRightChip("Applet-Modus", Palette::warningSoftBg(), Palette::warning());
     }
 
-    // Persistent bottom footer ("Made by zKinqJustin")
     m_footer->frame(ctx);
 }
 
-} // namespace nxextract::ui
+}

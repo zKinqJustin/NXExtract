@@ -23,11 +23,9 @@
 #include <core/services.h>
 #include <core/es.h>
 
-/* Type definitions. */
-
-typedef bool (*ServiceCondFunction)(void *arg); /* Used to perform a runtime condition check (e.g. system version) before initializing the service. */
-typedef Result (*ServiceInitFunction)(void);    /* Used to initialize the service. */
-typedef void (*ServiceCloseFunction)(void);     /* Used to close the service. */
+typedef bool (*ServiceCondFunction)(void *arg);
+typedef Result (*ServiceInitFunction)(void);
+typedef void (*ServiceCloseFunction)(void);
 
 typedef struct {
     bool initialized;
@@ -37,15 +35,11 @@ typedef struct {
     ServiceCloseFunction close_func;
 } ServiceInfo;
 
-/* Function prototypes. */
-
 static bool _servicesCheckInitializedServiceByName(const char *name);
 
 static Result servicesAtmosphereHasService(bool *out, SmServiceName name);
 
 static bool servicesClkGetServiceType(void *arg);
-
-/* Global variables. */
 
 static ServiceInfo g_serviceInfo[] = {
     { false, "ncm", NULL, &ncmInitialize, &ncmExit },
@@ -54,12 +48,12 @@ static ServiceInfo g_serviceInfo[] = {
     { false, "spl:", NULL, &splInitialize, &splExit },
     { false, "pm:dmnt", NULL, &pmdmntInitialize, &pmdmntExit },
     { false, "psm", NULL, &psmInitialize, &psmExit },
-    { false, "clk", &servicesClkGetServiceType, NULL, NULL },           /* Placeholder for pcv / clkrst. */
+    { false, "clk", &servicesClkGetServiceType, NULL, NULL },
     { false, "es", NULL, &esInitialize, &esExit },
     { false, "set", NULL, &setInitialize, &setExit },
     { false, "set:sys", NULL, &setsysInitialize, &setsysExit },
     { false, "set:cal", NULL, &setcalInitialize, &setcalExit },
-    { false, "bsd:u", NULL, &socketInitializeDefault, &socketExit }     /* Optional nxlink debug logging. */
+    { false, "bsd:u", NULL, &socketInitializeDefault, &socketExit }
 };
 
 static const u32 g_serviceInfoCount = MAX_ELEMENTS(g_serviceInfo);
@@ -71,7 +65,6 @@ static Mutex g_servicesMutex = 0;
 
 static u32 g_atmosphereVersion = 0;
 
-/* Atmosphère-related constants. */
 static const u32 g_smAtmosphereHasService = 65100;
 static const u32 g_atmosphereTipcVersion = MAKEHOSVERSION(0, 19, 0);
 
@@ -85,21 +78,15 @@ bool servicesInitialize(void)
         {
             ServiceInfo *service_info = &(g_serviceInfo[i]);
 
-            /* Check if this service has been already initialized. */
             if (service_info->initialized) continue;
 
-            /* Check if this service depends on a condition function. */
             if (service_info->cond_func != NULL)
             {
-                /* Run the condition function - it will update the current service member. */
-                /* Skip this service if the required conditions aren't met. */
                 if (!service_info->cond_func(service_info)) continue;
             }
 
-            /* Check if this service actually has a valid initialization function. */
             if (service_info->init_func == NULL) continue;
 
-            /* Initialize service. */
             Result rc = service_info->init_func();
             if (R_FAILED(rc))
             {
@@ -113,7 +100,6 @@ bool servicesInitialize(void)
                 break;
             }
 
-            /* Update flag. */
             service_info->initialized = true;
         }
     }
@@ -129,13 +115,10 @@ void servicesClose(void)
         {
             ServiceInfo *service_info = &(g_serviceInfo[i]);
 
-            /* Check if this service has not been initialized, or if it doesn't have a valid close function. */
             if (!service_info->initialized || service_info->close_func == NULL) continue;
 
-            /* Close service. */
             service_info->close_func();
 
-            /* Update flag. */
             service_info->initialized = false;
         }
     }
@@ -213,7 +196,6 @@ static bool _servicesCheckInitializedServiceByName(const char *name)
     return ret;
 }
 
-/* SM API extension available in Atmosphère and Atmosphère-based CFWs. */
 static Result servicesAtmosphereHasService(bool *out, SmServiceName name)
 {
     if (!out || !name.name[0]) return MAKERESULT(Module_Libnx, LibnxError_BadInput);
@@ -221,11 +203,8 @@ static Result servicesAtmosphereHasService(bool *out, SmServiceName name)
     u8 tmp = 0;
     Result rc = 0;
 
-    /* Get Atmosphère version if we haven't already. */
     if (!g_atmosphereVersion) g_atmosphereVersion = utilsGetAtmosphereVersion();
 
-    /* Check if service is running. */
-    /* Dispatch IPC request using CMIF or TIPC serialization depending on our current environment. */
     if (hosversionAtLeast(12, 0, 0) || g_atmosphereVersion >= g_atmosphereTipcVersion)
     {
         rc = tipcDispatchInOut(smGetServiceSessionTipc(), g_smAtmosphereHasService, name, tmp);
@@ -242,7 +221,6 @@ static Result servicesClkrstInitialize(void)
 {
     Result rc = 0;
 
-    /* Open clkrst service handle. */
     rc = clkrstInitialize();
     if (R_FAILED(rc))
     {
@@ -250,7 +228,6 @@ static Result servicesClkrstInitialize(void)
         return rc;
     }
 
-    /* Initialize CPU and MEM clkrst sessions. */
     memset(&g_clkrstCpuSession, 0, sizeof(ClkrstSession));
     memset(&g_clkrstMemSession, 0, sizeof(ClkrstSession));
 
@@ -275,11 +252,9 @@ static Result servicesClkrstInitialize(void)
 
 static void servicesClkrstExit(void)
 {
-    /* Close CPU and MEM clkrst sessions. */
     clkrstCloseSession(&g_clkrstMemSession);
     clkrstCloseSession(&g_clkrstCpuSession);
 
-    /* Close clkrst service handle. */
     clkrstExit();
 }
 
@@ -288,11 +263,8 @@ static bool servicesClkGetServiceType(void *arg)
     ServiceInfo *info = (ServiceInfo*)arg;
     if (info == NULL || strcmp(info->name, "clk") != 0 || info->init_func != NULL || info->close_func != NULL) return false;
 
-    /* Determine which service needs to be used to control hardware clock rates, depending on the system version. */
-    /* This may either be pcv (sysver lower than 8.0.0) or clkrst (sysver equal to or greater than 8.0.0). */
     g_clkSvcUsePcv = hosversionBefore(8, 0, 0);
 
-    /* Fill service info. */
     sprintf(info->name, "%s", (g_clkSvcUsePcv ? "pcv" : "clkrst"));
     info->cond_func = NULL;
     info->init_func = (g_clkSvcUsePcv ? &pcvInitialize : &servicesClkrstInitialize);

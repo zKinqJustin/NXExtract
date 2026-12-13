@@ -38,10 +38,8 @@ bool npdmInitializeContext(NpdmContext *out, PartitionFileSystemContext *pfs_ctx
         return false;
     }
 
-    /* Free output context beforehand. */
     npdmFreeContext(out);
 
-    /* Get 'main.npdm' file entry. */
     if (!(pfs_entry = pfsGetEntryByName(pfs_ctx, "main.npdm")))
     {
         LOG_MSG_ERROR("'main.npdm' entry unavailable in ExeFS!");
@@ -50,14 +48,12 @@ bool npdmInitializeContext(NpdmContext *out, PartitionFileSystemContext *pfs_ctx
 
     LOG_MSG_DEBUG("Found 'main.npdm' entry in Program NCA \"%s\".", nca_ctx->content_id_str);
 
-    /* Check raw NPDM size. */
     if (!pfs_entry->size)
     {
         LOG_MSG_ERROR("Invalid raw NPDM size!");
         goto end;
     }
 
-    /* Allocate memory for the raw NPDM data. */
     out->raw_data_size = pfs_entry->size;
     if (!(out->raw_data = malloc(out->raw_data_size)))
     {
@@ -65,14 +61,12 @@ bool npdmInitializeContext(NpdmContext *out, PartitionFileSystemContext *pfs_ctx
         goto end;
     }
 
-    /* Read raw NPDM data into memory buffer. */
     if (!pfsReadEntryData(pfs_ctx, pfs_entry, out->raw_data, out->raw_data_size, 0))
     {
         LOG_MSG_ERROR("Failed to read raw NPDM data!");
         goto end;
     }
 
-    /* Verify meta header. */
     out->meta_header = (NpdmMetaHeader*)out->raw_data;
     cur_offset += sizeof(NpdmMetaHeader);
 
@@ -142,7 +136,6 @@ bool npdmInitializeContext(NpdmContext *out, PartitionFileSystemContext *pfs_ctx
         goto end;
     }
 
-    /* Verify ACID section. */
     out->acid_header = (NpdmAcidHeader*)(out->raw_data + out->meta_header->acid_offset);
     cur_offset += out->meta_header->acid_size;
 
@@ -204,7 +197,6 @@ bool npdmInitializeContext(NpdmContext *out, PartitionFileSystemContext *pfs_ctx
         out->acid_kc_descriptor = (NpdmKernelCapabilityDescriptorEntry*)(out->raw_data + out->meta_header->acid_offset + out->acid_header->kernel_capability_offset);
     }
 
-    /* Verify ACI0 section. */
     out->aci_header = (NpdmAciHeader*)(out->raw_data + out->meta_header->aci_offset);
     cur_offset += out->meta_header->aci_size;
 
@@ -266,7 +258,6 @@ bool npdmInitializeContext(NpdmContext *out, PartitionFileSystemContext *pfs_ctx
         out->aci_kc_descriptor = (NpdmKernelCapabilityDescriptorEntry*)(out->raw_data + out->meta_header->aci_offset + out->aci_header->kernel_capability_offset);
     }
 
-    /* Safety check: verify raw NPDM size. */
     if (out->raw_data_size < cur_offset)
     {
         LOG_MSG_ERROR("Invalid raw NPDM size! (0x%lX < 0x%lX).", out->raw_data_size, cur_offset);

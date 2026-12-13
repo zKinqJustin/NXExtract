@@ -1,38 +1,31 @@
-/*
- * Theme.cpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #include "ui/theme/Theme.hpp"
 
 namespace nxextract::ui {
 
-NVGcolor Palette::background()      { return nvgRGB(17, 19, 26); }      // #11131A deep anthracite
-NVGcolor Palette::headerBg()        { return nvgRGB(20, 23, 32); }      // #141720
-NVGcolor Palette::footerBg()        { return nvgRGB(13, 15, 21); }      // #0D0F15
-NVGcolor Palette::cardBg()          { return nvgRGB(26, 30, 41); }      // #1A1E29
-NVGcolor Palette::cardElevated()    { return nvgRGB(35, 41, 58); }      // #23293A
-NVGcolor Palette::border()          { return nvgRGB(48, 56, 76); }      // #30384C
+NVGcolor Palette::background()      { return nvgRGB(17, 19, 26); }
+NVGcolor Palette::headerBg()        { return nvgRGB(20, 23, 32); }
+NVGcolor Palette::footerBg()        { return nvgRGB(13, 15, 21); }
+NVGcolor Palette::cardBg()          { return nvgRGB(26, 30, 41); }
+NVGcolor Palette::cardElevated()    { return nvgRGB(35, 41, 58); }
+NVGcolor Palette::border()          { return nvgRGB(48, 56, 76); }
 NVGcolor Palette::borderSubtle()    { return nvgRGBA(255, 255, 255, 18); }
 
-NVGcolor Palette::accentPrimary()   { return nvgRGB(99, 102, 241); }    // #6366F1 modern indigo
-NVGcolor Palette::accentGlow()      { return nvgRGB(139, 92, 246); }    // #8B5CF6 modern violet
+NVGcolor Palette::accentPrimary()   { return nvgRGB(99, 102, 241); }
+NVGcolor Palette::accentGlow()      { return nvgRGB(139, 92, 246); }
 NVGcolor Palette::accentSoftBg()    { return nvgRGBA(99, 102, 241, 45); }
 
-NVGcolor Palette::success()         { return nvgRGB(34, 197, 94); }     // #22C55E
+NVGcolor Palette::success()         { return nvgRGB(34, 197, 94); }
 NVGcolor Palette::successSoftBg()   { return nvgRGBA(34, 197, 94, 42); }
-NVGcolor Palette::warning()         { return nvgRGB(245, 158, 11); }    // #F59E0B
+NVGcolor Palette::warning()         { return nvgRGB(245, 158, 11); }
 NVGcolor Palette::warningSoftBg()   { return nvgRGBA(245, 158, 11, 42); }
-NVGcolor Palette::error()           { return nvgRGB(239, 68, 68); }     // #EF4444
+NVGcolor Palette::error()           { return nvgRGB(239, 68, 68); }
 NVGcolor Palette::errorSoftBg()     { return nvgRGBA(239, 68, 68, 42); }
-NVGcolor Palette::dlcViolet()       { return nvgRGB(167, 139, 250); }   // #A78BFA
+NVGcolor Palette::dlcViolet()       { return nvgRGB(167, 139, 250); }
 NVGcolor Palette::dlcVioletSoftBg() { return nvgRGBA(139, 92, 246, 48); }
 
-NVGcolor Palette::textPrimary()     { return nvgRGB(243, 244, 246); }   // #F3F4F6
-NVGcolor Palette::textSecondary()   { return nvgRGB(156, 163, 175); }   // #9CA3AF
-NVGcolor Palette::textMuted()       { return nvgRGB(107, 114, 128); }   // #6B7280
+NVGcolor Palette::textPrimary()     { return nvgRGB(243, 244, 246); }
+NVGcolor Palette::textSecondary()   { return nvgRGB(156, 163, 175); }
+NVGcolor Palette::textMuted()       { return nvgRGB(107, 114, 128); }
 
 namespace {
 
@@ -81,7 +74,7 @@ class NXExtractDarkBrlsTheme : public brls::HorizonDarkTheme {
     }
 };
 
-} // namespace
+}
 
 brls::LibraryViewsThemeVariantsWrapper* createNXExtractTheme() {
     return new brls::LibraryViewsThemeVariantsWrapper(
@@ -135,10 +128,8 @@ std::string ellipsizeText(NVGcontext* vg, const std::string& text, float maxWidt
     float ellipsisW = nvgTextBounds(vg, 0, 0, kEllipsis.c_str(), nullptr, nullptr);
     if (ellipsisW >= maxWidth) return kEllipsis;
 
-    // Trim cleanly on UTF-8 boundaries from the end
     std::string candidate = text;
     while (!candidate.empty()) {
-        // Remove one UTF-8 codepoint from end
         size_t pos = candidate.size() - 1;
         while (pos > 0 && (static_cast<unsigned char>(candidate[pos]) & 0xC0) == 0x80) {
             --pos;
@@ -154,4 +145,4 @@ std::string ellipsizeText(NVGcontext* vg, const std::string& text, float maxWidt
     return kEllipsis;
 }
 
-} // namespace nxextract::ui
+}

@@ -1,10 +1,3 @@
-/*
- * AsyncSdWriter.hpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #pragma once
 
 #include <core/nxdt_utils.h>
@@ -18,7 +11,6 @@
 
 namespace nxextract::dump {
 
-/// Contiguous reservation inside AsyncSdWriter's bipartite ring buffer.
 struct BufferSpan {
     void* data = nullptr;
     size_t offset = 0;
@@ -27,11 +19,6 @@ struct BufferSpan {
     bool valid() const { return data != nullptr && allocSize > 0; }
 };
 
-/// High-throughput asynchronous SD card writer using a large contiguous bipartite
-/// ring buffer (64 MiB in Title Override / 8 MiB in Applet Mode), direct libnx
-/// FsFile/FsFileSystem IPC, preallocated file creation, and directory caching.
-/// Small files pack tightly (64-byte aligned) so thousands of files queue without
-/// stalling the reader, while large files stream in 8 MiB chunks.
 class AsyncSdWriter {
   public:
     AsyncSdWriter();
@@ -40,34 +27,22 @@ class AsyncSdWriter {
     AsyncSdWriter(const AsyncSdWriter&) = delete;
     AsyncSdWriter& operator=(const AsyncSdWriter&) = delete;
 
-    /// Allocates the ring buffer and starts the background SD writer thread.
     bool start(std::string* outError = nullptr);
 
-    /// Maximum single-chunk transfer size (8 MiB in Title Override, 2 MiB in Applet Mode).
     size_t maxChunkSize() const { return m_maxChunkSize; }
 
-    /// Reserves a contiguous region of at least `byteSize` bytes in the ring buffer.
-    /// Blocks until space is available, or returns an invalid BufferSpan on error/abort.
     BufferSpan reserve(size_t byteSize);
 
-    /// Enqueues creating, writing (if dataSize > 0), and closing a complete file in one op.
-    /// Pass an empty BufferSpan{} when `dataSize == 0` (empty file, no ring space used).
     bool enqueueWholeFile(std::string fullSdPath, BufferSpan span, size_t dataSize);
 
-    /// Enqueues creating and opening a multi-chunk file (supports > 4 GiB via BigFile).
     bool enqueueBeginFile(std::string fullSdPath, uint64_t totalSize);
 
-    /// Enqueues writing a chunk at `offset` to the currently open multi-chunk file.
     bool enqueueWriteChunk(BufferSpan span, uint64_t offset, size_t dataSize);
 
-    /// Enqueues closing the currently open multi-chunk file.
     bool enqueueEndFile();
 
-    /// Drains all queued writes, stops the writer thread, and commits SD card FS once.
-    /// Returns true iff all operations succeeded with zero errors.
     bool finish(std::string* outError = nullptr);
 
-    /// Requests immediate shutdown (for cancellation/error), closes any open file, and joins thread.
     void abort();
 
     bool hasError() const { return m_hasError.load(); }
@@ -83,7 +58,7 @@ class AsyncSdWriter {
 
     struct WriteOp {
         OpKind kind = OpKind::WholeFile;
-        std::string sdPath; // Path relative to SD root, starting with '/'
+        std::string sdPath;
         size_t ringOffset = 0;
         size_t ringAllocSize = 0;
         uint64_t offsetOrTotalSize = 0;
@@ -125,8 +100,7 @@ class AsyncSdWriter {
     std::atomic<bool> m_hasError{false};
     std::string m_errorMessage;
 
-    // Accessed exclusively by the writer thread
     std::unordered_set<std::string> m_createdDirs;
 };
 
-} // namespace nxextract::dump
+}

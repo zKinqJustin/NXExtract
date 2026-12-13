@@ -24,20 +24,17 @@
 #include <core/nxdt_utils.h>
 #include <borealis.hpp>
 
-/* Helper macros. */
-
 #define FP_MASK                     0xFFFFFFFFFF000000UL
 #define STACK_TRACE_SIZE            0x20
 #define IS_HB_ADDR(x)               (info.addr && info.size && (x) >= info.addr && (x) < (info.addr + info.size))
 #define EH_ADD_FMT_STR(fmt, ...)    utilsAppendFormattedStringToBuffer(&exception_str, &exception_str_size, fmt, ##__VA_ARGS__)
 
-namespace i18n = brls::i18n;    /* For getStr(). */
-using namespace i18n::literals; /* For _i18n. */
+namespace i18n = brls::i18n;
+using namespace i18n::literals;
 
 extern bool g_borealisInitialized;
 
 extern "C" {
-    /* Overrides for libnx weak symbols. */
     u32 __nx_applet_exit_mode = 0;
     alignas(16) u8 __nx_exception_stack[0x8000];
     u64 __nx_exception_stack_size = sizeof(__nx_exception_stack);
@@ -55,8 +52,6 @@ namespace nxdt::utils {
         u32 p = 0;
         Result rc = 0;
 
-        /* Find the memory region in which this function is stored. */
-        /* The start of it will be the base address the homebrew was mapped to. */
         rc = svcQueryMemory(out, &p, static_cast<u64>(reinterpret_cast<uintptr_t>(&GetHomebrewMemoryInfo)));
         if (R_FAILED(rc)) LOG_MSG_ERROR("svcQueryMemory failed! (0x%X).", rc);
     }
@@ -71,8 +66,8 @@ namespace nxdt::utils {
         }
 
         struct StackFrame {
-            u64 fp; ///< Frame Pointer (pointer to previous stack frame).
-            u64 lr; ///< Link Register (return address).
+            u64 fp;
+            u64 lr;
         };
 
         *out_stack_trace_size = 0;
@@ -80,7 +75,6 @@ namespace nxdt::utils {
 
         for(size_t i = 0; i < max_stack_trace_size; i++)
         {
-            /* Last check fixes a crash while dealing with certain stack frame addresses. */
             if (!cur_fp || (cur_fp % sizeof(u64)) || (cur_fp & FP_MASK) != fp_base) break;
 
             auto cur_trace = reinterpret_cast<StackFrame*>(cur_fp);
@@ -90,24 +84,20 @@ namespace nxdt::utils {
 
         return (*out_stack_trace_size > 0);
     }
-#endif  /* LOG_LEVEL < LOG_LEVEL_NONE */
+#endif
 
     static void NX_NORETURN AbortProgramExecution(std::string str)
     {
         if (g_borealisInitialized)
         {
-            /* Display crash frame and exit Borealis. */
             brls::Application::crash(str);
             while(brls::Application::mainLoop());
         } else {
-            /* Print error message using console output. */
             utilsPrintConsoleError(str.c_str());
         }
 
-        /* Clean up resources. */
         utilsCloseResources();
 
-        /* Exit application. */
         __nx_applet_exit_mode = 1;
         exit(EXIT_FAILURE);
 
@@ -116,24 +106,19 @@ namespace nxdt::utils {
 }
 
 extern "C" {
-    /* libnx abort function override. */
     void diagAbortWithResult(Result res)
     {
-        /* Log error. */
         LOG_MSG_ERROR("*** libnx aborted with error code: 0x%X ***", res);
 
-        /* Abort program execution. */
         std::string crash_str = fmt::format("Fatal error triggered in libnx!\nError code: 0x{:08X}.", res);
         nxdt::utils::AbortProgramExecution(crash_str);
     }
 
-    /* libnx exception handler override. */
     void __libnx_exception_handler(ThreadExceptionDump *ctx)
     {
         MemoryInfo info = {0};
         std::string error_desc_str, crash_str;
 
-        /* Get homebrew memory info. */
         nxdt::utils::GetHomebrewMemoryInfo(&info);
 
         switch(ctx->error_desc)
@@ -171,12 +156,10 @@ extern "C" {
         u32 stack_trace_size = 0;
         u64 stack_trace[STACK_TRACE_SIZE] = {0};
 
-        /* Log exception type. */
         LOG_MSG_ERROR("*** Exception Triggered ***");
 
         EH_ADD_FMT_STR("Type: %s (0x%X)\r\n", error_desc_str.c_str(), ctx->error_desc);
 
-        /* Log CPU registers. */
         EH_ADD_FMT_STR("Registers:");
 
         for(size_t i = 0; i < MAX_ELEMENTS(ctx->cpu_gprs); i++)
@@ -199,10 +182,8 @@ extern "C" {
         if (IS_HB_ADDR(ctx->pc.x)) EH_ADD_FMT_STR(" (BASE + 0x%lX)", ctx->pc.x - info.addr);
         EH_ADD_FMT_STR("\r\n");
 
-        /* Unwind stack. */
         if (nxdt::utils::UnwindStack(stack_trace, &stack_trace_size, STACK_TRACE_SIZE, ctx->fp.x))
         {
-            /* Log stack trace. */
             EH_ADD_FMT_STR("Stack Trace:");
 
             for(u32 i = 0; i < stack_trace_size; i++)
@@ -215,14 +196,11 @@ extern "C" {
             EH_ADD_FMT_STR("\r\n");
         }
 
-        /* Write log string. */
         logWriteStringToLogFile(exception_str);
 
-        /* Free exception info string. */
         if (exception_str) free(exception_str);
-#endif  /* LOG_LEVEL < LOG_LEVEL_NONE */
+#endif
 
-        /* Abort program execution. */
         crash_str = fmt::format("Fatal exception triggered!\nReason: {} (0x{:X}).", error_desc_str, ctx->error_desc);
         crash_str += (fmt::format("\nPC: 0x{:X}", ctx->pc.x) + (IS_HB_ADDR(ctx->pc.x) ? fmt::format(" (BASE + 0x{:X}).", ctx->pc.x - info.addr) : "."));
         nxdt::utils::AbortProgramExecution(crash_str);

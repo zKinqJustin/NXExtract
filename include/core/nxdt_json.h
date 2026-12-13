@@ -30,24 +30,11 @@
 extern "C" {
 #endif
 
-/// Parses a JSON object using the provided string.
-/// If 'size' is zero, strlen() is used to retrieve the input string length.
-/// json_object_put() must be used to free the returned JSON object.
-/// Returns NULL if an error occurs.
 struct json_object *jsonParseFromString(const char *str, size_t size);
 
-/// Retrieves a JSON object from another object using a path.
-/// Path elements must be separated using forward slashes.
-/// If 'out_last_element' is provided, the parent JSON object from the last path element will be returned instead.
-/// Furthermore, a string duplication of the last path element will be stored in 'out_last_element', which must be freed by the user.
-/// Returns NULL if an error occurs.
 struct json_object *jsonGetObjectByPath(const struct json_object *obj, const char *path, char **out_last_element);
 
-/// Logs the last JSON error, if available.
 void jsonLogLastError(void);
-
-/// Getters and setters for various data types.
-/// Path elements must be separated using forward slashes.
 
 bool jsonGetBoolean(const struct json_object *obj, const char *path);
 bool jsonSetBoolean(const struct json_object *obj, const char *path, bool value);
@@ -60,8 +47,6 @@ bool jsonSetString(const struct json_object *obj, const char *path, const char *
 
 struct json_object *jsonGetArray(const struct json_object *obj, const char *path);
 bool jsonSetArray(const struct json_object *obj, const char *path, struct json_object *value);
-
-/// Helper functions to validate specific JSON object types.
 
 NX_INLINE bool jsonValidateBoolean(const struct json_object *obj)
 {
@@ -94,4 +79,4 @@ NX_INLINE bool jsonValidateObject(const struct json_object *obj)
 }
 #endif
 
-#endif /* __NXDT_JSON_H__ */
+#endif

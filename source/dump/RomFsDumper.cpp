@@ -1,10 +1,3 @@
-/*
- * RomFsDumper.cpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #include "dump/RomFsDumper.hpp"
 #include "dump/AsyncSdWriter.hpp"
 #include "storage/PathUtils.hpp"
@@ -20,19 +13,16 @@
 namespace nxextract::dump {
 
 namespace {
-constexpr uint64_t kSdSpaceSafetyMargin     = 16ULL * 1024ULL * 1024ULL; // 16 MiB
-constexpr size_t   kReadAheadTitleOverride  = 0x800000;                  // 8 MiB sequential read-ahead
-constexpr size_t   kReadAheadApplet         = 0x200000;                  // 2 MiB in Applet Mode
-constexpr size_t   kSmallFileCacheThreshold = 0x200000;                  // Serve files <= 2 MiB via read-ahead cache
+constexpr uint64_t kSdSpaceSafetyMargin     = 16ULL * 1024ULL * 1024ULL;
+constexpr size_t   kReadAheadTitleOverride  = 0x800000;
+constexpr size_t   kReadAheadApplet         = 0x200000;
+constexpr size_t   kSmallFileCacheThreshold = 0x200000;
 
 struct RomFsEntryRef {
     u64 tableOffset;
     u64 dataOffset;
 };
 
-/// Sequential 8 MiB read-ahead cache over the RomFS data stream.
-/// Collapses thousands of small per-file NCA reads + AES-CTR setups into large
-/// 4 KiB-aligned 8 MiB bursts (minimizing half-duplex SD read/write bus switches).
 class RomFsReadAheadCache {
   public:
     RomFsReadAheadCache(RomFileSystemContext* ctx, size_t capacity)
@@ -59,26 +49,22 @@ class RomFsReadAheadCache {
         const u64 absEnd = absStart + size;
         if (absEnd > m_ctx->size) return false;
 
-        // Fast path: fully cached in RAM
         if (m_validLen > 0 && absStart >= m_windowStart && absEnd <= m_windowStart + m_validLen) {
             std::memcpy(dst, m_buf + (absStart - m_windowStart), size);
             return true;
         }
 
-        // Refill 8 MiB aligned window starting at/before absStart
         u64 alignedStart = ALIGN_DOWN(absStart, 0x1000ULL);
         if (alignedStart < m_ctx->body_offset) alignedStart = ALIGN_DOWN(absStart, 16ULL);
         u64 availFromStart = m_ctx->size - alignedStart;
         u64 toFetch = std::min<u64>(m_capacity, availFromStart);
 
-        // If alignment shifted start so far back that absEnd doesn't fit, start directly at aligned-16 absStart
         if (alignedStart + toFetch < absEnd) {
             alignedStart = ALIGN_DOWN(absStart, 16ULL);
             availFromStart = m_ctx->size - alignedStart;
             toFetch = std::min<u64>(m_capacity, availFromStart);
         }
 
-        // Keep read size 16-byte aligned when not hitting EOF so NCA hits zero-copy AES-CTR fast path
         if (alignedStart + toFetch < m_ctx->size) {
             u64 alignedLen = ALIGN_DOWN(toFetch, 16ULL);
             if (alignedStart + alignedLen >= absEnd) {
@@ -105,7 +91,7 @@ class RomFsReadAheadCache {
     size_t m_validLen = 0;
 };
 
-} // namespace
+}
 
 AreaExtractionOutcome RomFsDumper::extract(RomFileSystemContext* romfsCtx,
                                            const std::string& targetDir,
@@ -124,7 +110,6 @@ AreaExtractionOutcome RomFsDumper::extract(RomFileSystemContext* romfsCtx,
     }
     outcome.expectedBytes = totalSize;
 
-    // Collect all file entries and sort by physical data offset for 100% sequential NCA reads
     std::vector<RomFsEntryRef> entries;
     {
         u64 offset = 0;
@@ -150,7 +135,6 @@ AreaExtractionOutcome RomFsDumper::extract(RomFileSystemContext* romfsCtx,
         return a.tableOffset < b.tableOffset;
     });
 
-    // Check SD free space before writing
     uint64_t freeSpace = 0;
     if (storage::SdStorage::getFreeSpace(nullptr, &freeSpace)) {
         if (totalSize + kSdSpaceSafetyMargin > freeSpace) {
@@ -337,4 +321,4 @@ AreaExtractionOutcome RomFsDumper::extract(RomFileSystemContext* romfsCtx,
     return outcome;
 }
 
-} // namespace nxextract::dump
+}

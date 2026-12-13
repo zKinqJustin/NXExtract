@@ -30,11 +30,11 @@ extern "C" {
 #endif
 
 typedef enum : u32 {
-    SmcKeyType_Default           = 0,   ///< Also known as "aes_kek_generation_source".
+    SmcKeyType_Default           = 0,
     SmcKeyType_NormalOnly        = 1,
     SmcKeyType_RecoveryOnly      = 2,
     SmcKeyType_NormalAndRecovery = 3,
-    SmcKeyType_Count             = 4    ///< Total values supported by this enum.
+    SmcKeyType_Count             = 4
 } SmcKeyType;
 
 typedef enum : u32 {
@@ -45,12 +45,12 @@ typedef enum : u32 {
     SmcSealKey_ReencryptDeviceUniqueData = 4,
     SmcSealKey_ImportSslKey              = 5,
     SmcSealKey_ImportEsClientCertKey     = 6,
-    SmcSealKey_Count                     = 7    ///< Total values supported by this enum.
+    SmcSealKey_Count                     = 7
 } SmcSealKey;
 
 typedef struct {
     union {
-        u32 value;                          ///< Can be used with spl calls.
+        u32 value;
         struct {
             u32 is_device_unique    : 1;
             SmcKeyType key_type_idx : 4;
@@ -61,8 +61,6 @@ typedef struct {
 } SmcGenerateAesKekOption;
 
 NXDT_ASSERT(SmcGenerateAesKekOption, 0x4);
-
-/// Helper inline functions.
 
 NX_INLINE void smcPrepareGenerateAesKekOption(bool is_device_unique, SmcKeyType key_type_idx, SmcSealKey seal_key_idx, SmcGenerateAesKekOption *out)
 {
@@ -78,4 +76,4 @@ NX_INLINE void smcPrepareGenerateAesKekOption(bool is_device_unique, SmcKeyType 
 }
 #endif
 
-#endif /* __SMC_H__ */
+#endif

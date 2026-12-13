@@ -1,10 +1,3 @@
-/*
- * Theme.hpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #pragma once
 
 #include <borealis.hpp>
@@ -40,13 +33,10 @@ struct Palette {
     static NVGcolor textMuted();
 };
 
-/// Creates the custom dark anthracite NXExtract Borealis theme (applied to both system variants).
 brls::LibraryViewsThemeVariantsWrapper* createNXExtractTheme();
 
-/// Creates a refined Borealis style tuned for modern Switch dashboard layout.
 brls::Style* createNXExtractStyle();
 
-/// NanoVG helper: draws a pill-shaped badge with text and returns its total rendered width.
 float drawPillBadge(NVGcontext* vg,
                     float x,
                     float y,
@@ -58,7 +48,6 @@ float drawPillBadge(NVGcontext* vg,
                     float fontSize = 13.0f,
                     float padX = 10.0f);
 
-/// NanoVG helper: truncates UTF-8 text cleanly with "..." so it never overflows maxWidth.
 std::string ellipsizeText(NVGcontext* vg, const std::string& text, float maxWidth);
 
-} // namespace nxextract::ui
+}

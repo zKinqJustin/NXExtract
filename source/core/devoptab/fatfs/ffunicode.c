@@ -1,43 +1,12 @@
-/*------------------------------------------------------------------------*/
-/* Unicode Handling Functions for FatFs R0.13 and Later                   */
-/*------------------------------------------------------------------------*/
-/* This module will occupy a huge memory in the .rodata section when the  */
-/* FatFs is configured for LFN with DBCS. If the system has a Unicode     */
-/* library for the code conversion, this module should be modified to use */
-/* it to avoid silly memory consumption.                                  */
-/*------------------------------------------------------------------------*/
-/*
-/ Copyright (C) 2025, ChaN, all right reserved.
-/
-/ FatFs module is an open source software. Redistribution and use of FatFs in
-/ source and binary forms, with or without modification, are permitted provided
-/ that the following condition is met:
-/
-/ 1. Redistributions of source code must retain the above copyright notice,
-/    this condition and the following disclaimer.
-/
-/ This software is provided by the copyright holder and contributors "AS IS"
-/ and any warranties related to this software are DISCLAIMED.
-/ The copyright owner or contributors be NOT LIABLE for any damages caused
-/ by use of this software.
-*/
-
-
 #include <core/devoptab/fatfs/ff.h>
 
-
-#if FF_USE_LFN	/* This module will be blanked if in non-LFN configuration */
+#if FF_USE_LFN
 
 #define MERGE2(a, b) a ## b
 #define CVTBL(tbl, cp) MERGE2(tbl, cp)
 
-
-/*------------------------------------------------------------------------*/
-/* Code Conversion Tables                                                 */
-/*------------------------------------------------------------------------*/
-
-#if FF_CODE_PAGE == 932 || FF_CODE_PAGE == 0	/* Japanese */
-static const WCHAR uni2oem932[] = {	/* Unicode --> Shift_JIS code pairs */
+#if FF_CODE_PAGE == 932 || FF_CODE_PAGE == 0
+static const WCHAR uni2oem932[] = {
 	0x00A7, 0x8198, 0x00A8, 0x814E, 0x00B0, 0x818B, 0x00B1, 0x817D,	0x00B4, 0x814C, 0x00B6, 0x81F7, 0x00D7, 0x817E, 0x00F7, 0x8180,
 	0x0391, 0x839F, 0x0392, 0x83A0, 0x0393, 0x83A1, 0x0394, 0x83A2,	0x0395, 0x83A3, 0x0396, 0x83A4, 0x0397, 0x83A5, 0x0398, 0x83A6,
 	0x0399, 0x83A7, 0x039A, 0x83A8, 0x039B, 0x83A9, 0x039C, 0x83AA,	0x039D, 0x83AB, 0x039E, 0x83AC, 0x039F, 0x83AD, 0x03A0, 0x83AE,
@@ -964,7 +933,7 @@ static const WCHAR uni2oem932[] = {	/* Unicode --> Shift_JIS code pairs */
 	0xFFE1, 0x8192, 0xFFE2, 0x81CA, 0xFFE3, 0x8150, 0xFFE4, 0xFA55,	0xFFE5, 0x818F, 0, 0
 };
 
-static const WCHAR oem2uni932[] = {	/* Shift_JIS --> Unicode remaped table */
+static const WCHAR oem2uni932[] = {
 	0xFF61, 0xFF62, 0xFF63, 0xFF64, 0xFF65, 0xFF66, 0xFF67, 0xFF68, 0xFF69, 0xFF6A, 0xFF6B, 0xFF6C, 0xFF6D, 0xFF6E, 0xFF6F, 0xFF70,
 	0xFF71, 0xFF72, 0xFF73, 0xFF74, 0xFF75, 0xFF76, 0xFF77, 0xFF78, 0xFF79, 0xFF7A, 0xFF7B, 0xFF7C, 0xFF7D, 0xFF7E, 0xFF7F, 0xFF80,
 	0xFF81, 0xFF82, 0xFF83, 0xFF84, 0xFF85, 0xFF86, 0xFF87, 0xFF88, 0xFF89, 0xFF8A, 0xFF8B, 0xFF8C, 0xFF8D, 0xFF8E, 0xFF8F, 0xFF90,
@@ -1513,8 +1482,8 @@ static const WCHAR oem2uni932[] = {	/* Shift_JIS --> Unicode remaped table */
 };
 #endif
 
-#if FF_CODE_PAGE == 936 || FF_CODE_PAGE == 0	/* Simplified Chinese */
-static const WCHAR uni2oem936[] = {	/* Unicode --> GBK remaped table */
+#if FF_CODE_PAGE == 936 || FF_CODE_PAGE == 0
+static const WCHAR uni2oem936[] = {
 	0x0000, 0x0001, 0x0002, 0x0003, 0x0004, 0x0005, 0x0006, 0x0007, 0x0008, 0x0009, 0x000A, 0x000B, 0x000C, 0x000D, 0x000E, 0x000F,
 	0x0010, 0x0011, 0x0012, 0x0013, 0x0014, 0x0015, 0x0016, 0x0017, 0x0018, 0x0019, 0x001A, 0x001B, 0x001C, 0x001D, 0x001E, 0x001F,
 	0x0020, 0x0021, 0x0022, 0x0023, 0x0024, 0x0025, 0x0026, 0x0027, 0x0028, 0x0029, 0x002A, 0x002B, 0x002C, 0x002D, 0x002E, 0x002F,
@@ -3150,7 +3119,7 @@ static const WCHAR uni2oem936[] = {	/* Unicode --> GBK remaped table */
 	0x0000
 };
 
-static const WCHAR oem2uni936[] = {	/* GBK --> Unicode remaped table */
+static const WCHAR oem2uni936[] = {
 	0x4E02, 0x4E04, 0x4E05, 0x4E06, 0x4E0F, 0x4E12, 0x4E17, 0x4E1F, 0x4E20, 0x4E21, 0x4E23, 0x4E26, 0x4E29, 0x4E2E, 0x4E2F, 0x4E31,
 	0x4E33, 0x4E35, 0x4E37, 0x4E3C, 0x4E40, 0x4E41, 0x4E42, 0x4E44, 0x4E46, 0x4E4A, 0x4E51, 0x4E55, 0x4E57, 0x4E5A, 0x4E5B, 0x4E62,
 	0x4E63, 0x4E64, 0x4E65, 0x4E67, 0x4E68, 0x4E6A, 0x4E6B, 0x4E6C, 0x4E6D, 0x4E6E, 0x4E6F, 0x4E72, 0x4E74, 0x4E75, 0x4E76, 0x4E77,
@@ -4568,8 +4537,8 @@ static const WCHAR oem2uni936[] = {	/* GBK --> Unicode remaped table */
 };
 #endif
 
-#if FF_CODE_PAGE == 949 || FF_CODE_PAGE == 0	/* Korean */
-static const WCHAR uni2oem949[] = {	/* Unicode --> UHC code pairs */
+#if FF_CODE_PAGE == 949 || FF_CODE_PAGE == 0
+static const WCHAR uni2oem949[] = {
 	0x00A1, 0xA2AE, 0x00A4, 0xA2B4, 0x00A7, 0xA1D7, 0x00A8, 0xA1A7,	0x00AA, 0xA8A3, 0x00AD, 0xA1A9, 0x00AE, 0xA2E7, 0x00B0, 0xA1C6,
 	0x00B1, 0xA1BE, 0x00B2, 0xA9F7, 0x00B3, 0xA9F8, 0x00B4, 0xA2A5,	0x00B6, 0xA2D2, 0x00B7, 0xA1A4, 0x00B8, 0xA2AC, 0x00B9, 0xA9F6,
 	0x00BA, 0xA8AC, 0x00BC, 0xA8F9, 0x00BD, 0xA8F6, 0x00BE, 0xA8FA,	0x00BF, 0xA2AF, 0x00C6, 0xA8A1, 0x00D0, 0xA8A2, 0x00D7, 0xA1BF,
@@ -6704,7 +6673,7 @@ static const WCHAR uni2oem949[] = {	/* Unicode --> UHC code pairs */
 	0, 0
 };
 
-static const WCHAR oem2uni949[] = {	/* UHC --> Unicode remaped table */
+static const WCHAR oem2uni949[] = {
 	0x4F3D, 0x4F73, 0x5047, 0x50F9, 0x52A0, 0x53EF, 0x5475, 0x54E5, 0x5609, 0x5AC1, 0x5BB6, 0x6687, 0x67B6, 0x67B7, 0x67EF, 0x6B4C,
 	0x73C2, 0x75C2, 0x7A3C, 0x82DB, 0x8304, 0x8857, 0x8888, 0x8A36, 0x8CC8, 0x8DCF, 0x8EFB, 0x8FE6, 0x99D5, 0x523B, 0x5374, 0x5404,
 	0x606A, 0x6164, 0x6BBC, 0x73CF, 0x811A, 0x89BA, 0x89D2, 0x95A3, 0x4F83, 0x520A, 0x58BE, 0x5978, 0x59E6, 0x5E72, 0x5E79, 0x61C7,
@@ -7793,8 +7762,8 @@ static const WCHAR oem2uni949[] = {	/* UHC --> Unicode remaped table */
 };
 #endif
 
-#if FF_CODE_PAGE == 950 || FF_CODE_PAGE == 0	/* Traditional Chinese */
-static const WCHAR uni2oem950[] = {	/* Unicode --> Big5 remaped table */
+#if FF_CODE_PAGE == 950 || FF_CODE_PAGE == 0
+static const WCHAR uni2oem950[] = {
 	0x0000, 0x0001, 0x0002, 0x0003, 0x0004, 0x0005, 0x0006, 0x0007, 0x0008, 0x0009, 0x000A, 0x000B, 0x000C, 0x000D, 0x000E, 0x000F,
 	0x0010, 0x0011, 0x0012, 0x0013, 0x0014, 0x0015, 0x0016, 0x0017, 0x0018, 0x0019, 0x001A, 0x001B, 0x001C, 0x001D, 0x001E, 0x001F,
 	0x0020, 0x0021, 0x0022, 0x0023, 0x0024, 0x0025, 0x0026, 0x0027, 0x0028, 0x0029, 0x002A, 0x002B, 0x002C, 0x002D, 0x002E, 0x002F,
@@ -9366,7 +9335,7 @@ static const WCHAR uni2oem950[] = {	/* Unicode --> Big5 remaped table */
 	0x0000
 };
 
-static const WCHAR oem2uni950[] = {	/* Big5 --> Unicode remaped table */
+static const WCHAR oem2uni950[] = {
 	0x3000, 0xFF0C, 0x3001, 0x3002, 0xFF0E, 0x2027, 0xFF1B, 0xFF1A, 0xFF1F, 0xFF01, 0xFE30, 0x2026, 0x2025, 0xFE50, 0xFE51, 0xFE52,
 	0x00B7, 0xFE54, 0xFE55, 0xFE56, 0xFE57, 0xFF5C, 0x2013, 0xFE31, 0x2014, 0xFE33, 0x2574, 0xFE34, 0xFE4F, 0xFF08, 0xFF09, 0xFE35,
 	0xFE36, 0xFF5B, 0xFF5D, 0xFE37, 0xFE38, 0x3014, 0x3015, 0xFE39, 0xFE3A, 0x3010, 0x3011, 0xFE3B, 0xFE3C, 0x300A, 0x300B, 0xFE3D,
@@ -10225,7 +10194,7 @@ static const WCHAR oem2uni950[] = {	/* Big5 --> Unicode remaped table */
 #endif
 
 #if FF_CODE_PAGE == 437 || FF_CODE_PAGE == 0
-static const WCHAR uc437[] = {	/*  CP437(U.S.) to Unicode conversion table */
+static const WCHAR uc437[] = {
 	0x00C7, 0x00FC, 0x00E9, 0x00E2, 0x00E4, 0x00E0, 0x00E5, 0x00E7, 0x00EA, 0x00EB, 0x00E8, 0x00EF, 0x00EE, 0x00EC, 0x00C4, 0x00C5,
 	0x00C9, 0x00E6, 0x00C6, 0x00F4, 0x00F6, 0x00F2, 0x00FB, 0x00F9, 0x00FF, 0x00D6, 0x00DC, 0x00A2, 0x00A3, 0x00A5, 0x20A7, 0x0192,
 	0x00E1, 0x00ED, 0x00F3, 0x00FA, 0x00F1, 0x00D1, 0x00AA, 0x00BA, 0x00BF, 0x2310, 0x00AC, 0x00BD, 0x00BC, 0x00A1, 0x00AB, 0x00BB,
@@ -10237,7 +10206,7 @@ static const WCHAR uc437[] = {	/*  CP437(U.S.) to Unicode conversion table */
 };
 #endif
 #if FF_CODE_PAGE == 720 || FF_CODE_PAGE == 0
-static const WCHAR uc720[] = {	/*  CP720(Arabic) to Unicode conversion table */
+static const WCHAR uc720[] = {
 	0x0000, 0x0000, 0x00E9, 0x00E2, 0x0000, 0x00E0, 0x0000, 0x00E7, 0x00EA, 0x00EB, 0x00E8, 0x00EF, 0x00EE, 0x0000, 0x0000, 0x0000,
 	0x0000, 0x0651, 0x0652, 0x00F4, 0x00A4, 0x0640, 0x00FB, 0x00F9, 0x0621, 0x0622, 0x0623, 0x0624, 0x00A3, 0x0625, 0x0626, 0x0627,
 	0x0628, 0x0629, 0x062A, 0x062B, 0x062C, 0x062D, 0x062E, 0x062F, 0x0630, 0x0631, 0x0632, 0x0633, 0x0634, 0x0635, 0x00AB, 0x00BB,
@@ -10249,7 +10218,7 @@ static const WCHAR uc720[] = {	/*  CP720(Arabic) to Unicode conversion table */
 };
 #endif
 #if FF_CODE_PAGE == 737 || FF_CODE_PAGE == 0
-static const WCHAR uc737[] = {	/*  CP737(Greek) to Unicode conversion table */
+static const WCHAR uc737[] = {
 	0x0391, 0x0392, 0x0393, 0x0394, 0x0395, 0x0396, 0x0397, 0x0398, 0x0399, 0x039A, 0x039B, 0x039C, 0x039D, 0x039E, 0x039F, 0x03A0,
 	0x03A1, 0x03A3, 0x03A4, 0x03A5, 0x03A6, 0x03A7, 0x03A8, 0x03A9, 0x03B1, 0x03B2, 0x03B3, 0x03B4, 0x03B5, 0x03B6, 0x03B7, 0x03B8,
 	0x03B9, 0x03BA, 0x03BB, 0x03BC, 0x03BD, 0x03BE, 0x03BF, 0x03C0, 0x03C1, 0x03C3, 0x03C2, 0x03C4, 0x03C5, 0x03C6, 0x03C7, 0x03C8,
@@ -10261,7 +10230,7 @@ static const WCHAR uc737[] = {	/*  CP737(Greek) to Unicode conversion table */
 };
 #endif
 #if FF_CODE_PAGE == 771 || FF_CODE_PAGE == 0
-static const WCHAR uc771[] = {	/*  CP771(KBL) to Unicode conversion table */
+static const WCHAR uc771[] = {
 	0x0410, 0x0411, 0x0412, 0x0413, 0x0414, 0x0415, 0x0416, 0x0417, 0x0418, 0x0419, 0x041A, 0x041B, 0x041C, 0x041D, 0x041E, 0x041F,
 	0x0420, 0x0421, 0x0422, 0x0423, 0x0424, 0x0425, 0x0426, 0x0427, 0x0428, 0x0429, 0x042A, 0x042B, 0x042C, 0x042D, 0x042E, 0x042F,
 	0x0430, 0x0431, 0x0432, 0x0433, 0x0434, 0x0435, 0x0436, 0x0437, 0x0438, 0x0439, 0x043A, 0x043B, 0x043C, 0x043D, 0x043E, 0x043F,
@@ -10273,7 +10242,7 @@ static const WCHAR uc771[] = {	/*  CP771(KBL) to Unicode conversion table */
 };
 #endif
 #if FF_CODE_PAGE == 775 || FF_CODE_PAGE == 0
-static const WCHAR uc775[] = {	/*  CP775(Baltic) to Unicode conversion table */
+static const WCHAR uc775[] = {
 	0x0106, 0x00FC, 0x00E9, 0x0101, 0x00E4, 0x0123, 0x00E5, 0x0107, 0x0142, 0x0113, 0x0156, 0x0157, 0x012B, 0x0179, 0x00C4, 0x00C5,
 	0x00C9, 0x00E6, 0x00C6, 0x014D, 0x00F6, 0x0122, 0x00A2, 0x015A, 0x015B, 0x00D6, 0x00DC, 0x00F8, 0x00A3, 0x00D8, 0x00D7, 0x00A4,
 	0x0100, 0x012A, 0x00F3, 0x017B, 0x017C, 0x017A, 0x201D, 0x00A6, 0x00A9, 0x00AE, 0x00AC, 0x00BD, 0x00BC, 0x0141, 0x00AB, 0x00BB,
@@ -10285,7 +10254,7 @@ static const WCHAR uc775[] = {	/*  CP775(Baltic) to Unicode conversion table */
 };
 #endif
 #if FF_CODE_PAGE == 850 || FF_CODE_PAGE == 0
-static const WCHAR uc850[] = {	/*  CP850(Latin 1) to Unicode conversion table */
+static const WCHAR uc850[] = {
 	0x00C7, 0x00FC, 0x00E9, 0x00E2, 0x00E4, 0x00E0, 0x00E5, 0x00E7, 0x00EA, 0x00EB, 0x00E8, 0x00EF, 0x00EE, 0x00EC, 0x00C4, 0x00C5,
 	0x00C9, 0x00E6, 0x00C6, 0x00F4, 0x00F6, 0x00F2, 0x00FB, 0x00F9, 0x00FF, 0x00D6, 0x00DC, 0x00F8, 0x00A3, 0x00D8, 0x00D7, 0x0192,
 	0x00E1, 0x00ED, 0x00F3, 0x00FA, 0x00F1, 0x00D1, 0x00AA, 0x00BA, 0x00BF, 0x00AE, 0x00AC, 0x00BD, 0x00BC, 0x00A1, 0x00AB, 0x00BB,
@@ -10297,7 +10266,7 @@ static const WCHAR uc850[] = {	/*  CP850(Latin 1) to Unicode conversion table */
 };
 #endif
 #if FF_CODE_PAGE == 852 || FF_CODE_PAGE == 0
-static const WCHAR uc852[] = {	/*  CP852(Latin 2) to Unicode conversion table */
+static const WCHAR uc852[] = {
 	0x00C7, 0x00FC, 0x00E9, 0x00E2, 0x00E4, 0x016F, 0x0107, 0x00E7, 0x0142, 0x00EB, 0x0150, 0x0151, 0x00EE, 0x0179, 0x00C4, 0x0106,
 	0x00C9, 0x0139, 0x013A, 0x00F4, 0x00F6, 0x013D, 0x013E, 0x015A, 0x015B, 0x00D6, 0x00DC, 0x0164, 0x0165, 0x0141, 0x00D7, 0x010D,
 	0x00E1, 0x00ED, 0x00F3, 0x00FA, 0x0104, 0x0105, 0x017D, 0x017E, 0x0118, 0x0119, 0x00AC, 0x017A, 0x010C, 0x015F, 0x00AB, 0x00BB,
@@ -10309,7 +10278,7 @@ static const WCHAR uc852[] = {	/*  CP852(Latin 2) to Unicode conversion table */
 };
 #endif
 #if FF_CODE_PAGE == 855 || FF_CODE_PAGE == 0
-static const WCHAR uc855[] = {	/*  CP855(Cyrillic) to Unicode conversion table */
+static const WCHAR uc855[] = {
 	0x0452, 0x0402, 0x0453, 0x0403, 0x0451, 0x0401, 0x0454, 0x0404, 0x0455, 0x0405, 0x0456, 0x0406, 0x0457, 0x0407, 0x0458, 0x0408,
 	0x0459, 0x0409, 0x045A, 0x040A, 0x045B, 0x040B, 0x045C, 0x040C, 0x045E, 0x040E, 0x045F, 0x040F, 0x044E, 0x042E, 0x044A, 0x042A,
 	0x0430, 0x0410, 0x0431, 0x0411, 0x0446, 0x0426, 0x0434, 0x0414, 0x0435, 0x0415, 0x0444, 0x0424, 0x0433, 0x0413, 0x00AB, 0x00BB,
@@ -10321,7 +10290,7 @@ static const WCHAR uc855[] = {	/*  CP855(Cyrillic) to Unicode conversion table *
 };
 #endif
 #if FF_CODE_PAGE == 857 || FF_CODE_PAGE == 0
-static const WCHAR uc857[] = {	/*  CP857(Turkish) to Unicode conversion table */
+static const WCHAR uc857[] = {
 	0x00C7, 0x00FC, 0x00E9, 0x00E2, 0x00E4, 0x00E0, 0x00E5, 0x00E7, 0x00EA, 0x00EB, 0x00E8, 0x00EF, 0x00EE, 0x0131, 0x00C4, 0x00C5,
 	0x00C9, 0x00E6, 0x00C6, 0x00F4, 0x00F6, 0x00F2, 0x00FB, 0x00F9, 0x0130, 0x00D6, 0x00DC, 0x00F8, 0x00A3, 0x00D8, 0x015E, 0x015F,
 	0x00E1, 0x00ED, 0x00F3, 0x00FA, 0x00F1, 0x00D1, 0x011E, 0x011F, 0x00BF, 0x00AE, 0x00AC, 0x00BD, 0x00BC, 0x00A1, 0x00AB, 0x00BB,
@@ -10333,7 +10302,7 @@ static const WCHAR uc857[] = {	/*  CP857(Turkish) to Unicode conversion table */
 };
 #endif
 #if FF_CODE_PAGE == 860 || FF_CODE_PAGE == 0
-static const WCHAR uc860[] = {	/*  CP860(Portuguese) to Unicode conversion table */
+static const WCHAR uc860[] = {
 	0x00C7, 0x00FC, 0x00E9, 0x00E2, 0x00E3, 0x00E0, 0x00C1, 0x00E7, 0x00EA, 0x00CA, 0x00E8, 0x00CD, 0x00D4, 0x00EC, 0x00C3, 0x00C2,
 	0x00C9, 0x00C0, 0x00C8, 0x00F4, 0x00F5, 0x00F2, 0x00DA, 0x00F9, 0x00CC, 0x00D5, 0x00DC, 0x00A2, 0x00A3, 0x00D9, 0x20A7, 0x00D3,
 	0x00E1, 0x00ED, 0x00F3, 0x00FA, 0x00F1, 0x00D1, 0x00AA, 0x00BA, 0x00BF, 0x00D2, 0x00AC, 0x00BD, 0x00BC, 0x00A1, 0x00AB, 0x00BB,
@@ -10345,7 +10314,7 @@ static const WCHAR uc860[] = {	/*  CP860(Portuguese) to Unicode conversion table
 };
 #endif
 #if FF_CODE_PAGE == 861 || FF_CODE_PAGE == 0
-static const WCHAR uc861[] = {	/*  CP861(Icelandic) to Unicode conversion table */
+static const WCHAR uc861[] = {
 	0x00C7, 0x00FC, 0x00E9, 0x00E2, 0x00E4, 0x00E0, 0x00E6, 0x00E7, 0x00EA, 0x00EB, 0x00E8, 0x00D0, 0x00F0, 0x00DE, 0x00C4, 0x00C5,
 	0x00C9, 0x00E6, 0x00C6, 0x00F4, 0x00F6, 0x00FE, 0x00FB, 0x00DD, 0x00FD, 0x00D6, 0x00DC, 0x00F8, 0x00A3, 0x00D8, 0x20A7, 0x0192,
 	0x00E1, 0x00ED, 0x00F3, 0x00FA, 0x00C1, 0x00CD, 0x00D3, 0x00DA, 0x00BF, 0x2310, 0x00AC, 0x00BD, 0x00BC, 0x00A1, 0x00AB, 0x00BB,
@@ -10357,7 +10326,7 @@ static const WCHAR uc861[] = {	/*  CP861(Icelandic) to Unicode conversion table 
 };
 #endif
 #if FF_CODE_PAGE == 862 || FF_CODE_PAGE == 0
-static const WCHAR uc862[] = {	/*  CP862(Hebrew) to Unicode conversion table */
+static const WCHAR uc862[] = {
 	0x05D0, 0x05D1, 0x05D2, 0x05D3, 0x05D4, 0x05D5, 0x05D6, 0x05D7, 0x05D8, 0x05D9, 0x05DA, 0x05DB, 0x05DC, 0x05DD, 0x05DE, 0x05DF,
 	0x05E0, 0x05E1, 0x05E2, 0x05E3, 0x05E4, 0x05E5, 0x05E6, 0x05E7, 0x05E8, 0x05E9, 0x05EA, 0x00A2, 0x00A3, 0x00A5, 0x20A7, 0x0192,
 	0x00E1, 0x00ED, 0x00F3, 0x00FA, 0x00F1, 0x00D1, 0x00AA, 0x00BA, 0x00BF, 0x2310, 0x00AC, 0x00BD, 0x00BC, 0x00A1, 0x00AB, 0x00BB,
@@ -10369,7 +10338,7 @@ static const WCHAR uc862[] = {	/*  CP862(Hebrew) to Unicode conversion table */
 };
 #endif
 #if FF_CODE_PAGE == 863 || FF_CODE_PAGE == 0
-static const WCHAR uc863[] = {	/*  CP863(Canadian French) to Unicode conversion table */
+static const WCHAR uc863[] = {
 	0x00C7, 0x00FC, 0x00E9, 0x00E2, 0x00C2, 0x00E0, 0x00B6, 0x00E7, 0x00EA, 0x00EB, 0x00E8, 0x00EF, 0x00EE, 0x00EC, 0x2017, 0x00C0,
 	0x00C9, 0x00C8, 0x00CA, 0x00F4, 0x00CB, 0x00CF, 0x00FB, 0x00F9, 0x00A4, 0x00D4, 0x00DC, 0x00A2, 0x00A3, 0x00D9, 0x00DB, 0x0192,
 	0x00A6, 0x00B4, 0x00F3, 0x00FA, 0x00A8, 0x00BB, 0x00B3, 0x00AF, 0x00CE, 0x3210, 0x00AC, 0x00BD, 0x00BC, 0x00BE, 0x00AB, 0x00BB,
@@ -10381,7 +10350,7 @@ static const WCHAR uc863[] = {	/*  CP863(Canadian French) to Unicode conversion 
 };
 #endif
 #if FF_CODE_PAGE == 864 || FF_CODE_PAGE == 0
-static const WCHAR uc864[] = {	/*  CP864(Arabic) to Unicode conversion table */
+static const WCHAR uc864[] = {
 	0x00B0, 0x00B7, 0x2219, 0x221A, 0x2592, 0x2500, 0x2502, 0x253C, 0x2524, 0x252C, 0x251C, 0x2534, 0x2510, 0x250C, 0x2514, 0x2518,
 	0x03B2, 0x221E, 0x03C6, 0x00B1, 0x00BD, 0x00BC, 0x2248, 0x00AB, 0x00BB, 0xFEF7, 0xFEF8, 0x0000, 0x0000, 0xFEFB, 0xFEFC, 0x0000,
 	0x00A0, 0x00AD, 0xFE82, 0x00A3, 0x00A4, 0xFE84, 0x0000, 0x20AC, 0xFE8E, 0xFE8F, 0xFE95, 0xFE99, 0x060C, 0xFE9D, 0xFEA1, 0xFEA5,
@@ -10393,7 +10362,7 @@ static const WCHAR uc864[] = {	/*  CP864(Arabic) to Unicode conversion table */
 };
 #endif
 #if FF_CODE_PAGE == 865 || FF_CODE_PAGE == 0
-static const WCHAR uc865[] = {	/*  CP865(Nordic) to Unicode conversion table */
+static const WCHAR uc865[] = {
 	0x00C7, 0x00FC, 0x00E9, 0x00E2, 0x00E4, 0x00E0, 0x00E5, 0x00E7, 0x00EA, 0x00EB, 0x00E8, 0x00EF, 0x00EE, 0x00EC, 0x00C4, 0x00C5,
 	0x00C5, 0x00E6, 0x00C6, 0x00F4, 0x00F6, 0x00F2, 0x00FB, 0x00F9, 0x00FF, 0x00D6, 0x00DC, 0x00F8, 0x00A3, 0x00D8, 0x20A7, 0x0192,
 	0x00E1, 0x00ED, 0x00F3, 0x00FA, 0x00F1, 0x00D1, 0x00AA, 0x00BA, 0x00BF, 0x2310, 0x00AC, 0x00BD, 0x00BC, 0x00A1, 0x00AB, 0x00A4,
@@ -10405,7 +10374,7 @@ static const WCHAR uc865[] = {	/*  CP865(Nordic) to Unicode conversion table */
 };
 #endif
 #if FF_CODE_PAGE == 866 || FF_CODE_PAGE == 0
-static const WCHAR uc866[] = {	/*  CP866(Russian) to Unicode conversion table */
+static const WCHAR uc866[] = {
 	0x0410, 0x0411, 0x0412, 0x0413, 0x0414, 0x0415, 0x0416, 0x0417, 0x0418, 0x0419, 0x041A, 0x041B, 0x041C, 0x041D, 0x041E, 0x041F,
 	0x0420, 0x0421, 0x0422, 0x0423, 0x0424, 0x0425, 0x0426, 0x0427, 0x0428, 0x0429, 0x042A, 0x042B, 0x042C, 0x042D, 0x042E, 0x042F,
 	0x0430, 0x0431, 0x0432, 0x0433, 0x0434, 0x0435, 0x0436, 0x0437, 0x0438, 0x0439, 0x043A, 0x043B, 0x043C, 0x043D, 0x043E, 0x043F,
@@ -10417,7 +10386,7 @@ static const WCHAR uc866[] = {	/*  CP866(Russian) to Unicode conversion table */
 };
 #endif
 #if FF_CODE_PAGE == 869 || FF_CODE_PAGE == 0
-static const WCHAR uc869[] = {	/*  CP869(Greek 2) to Unicode conversion table */
+static const WCHAR uc869[] = {
 	0x00B7, 0x00B7, 0x00B7, 0x00B7, 0x00B7, 0x00B7, 0x0386, 0x00B7, 0x00B7, 0x00AC, 0x00A6, 0x2018, 0x2019, 0x0388, 0x2015, 0x0389,
 	0x038A, 0x03AA, 0x038C, 0x00B7, 0x00B7, 0x038E, 0x03AB, 0x00A9, 0x038F, 0x00B2, 0x00B3, 0x03AC, 0x00A3, 0x03AD, 0x03AE, 0x03AF,
 	0x03CA, 0x0390, 0x03CC, 0x03CD, 0x0391, 0x0392, 0x0393, 0x0394, 0x0395, 0x0396, 0x0397, 0x00BD, 0x0398, 0x0399, 0x00AB, 0x00BB,
@@ -10429,24 +10398,16 @@ static const WCHAR uc869[] = {	/*  CP869(Greek 2) to Unicode conversion table */
 };
 #endif
 
-
-
-
 #if FF_CODE_PAGE < 900
-/*------------------------------------------------------------------------*/
-/* OEM <==> Unicode Conversions for SBCS                                  */
-/*------------------------------------------------------------------------*/
 
 #if FF_CODE_PAGE == 0
 static const WORD cp_code[]          = {  437,   720,   737,   771,   775,   850,   852,   855,   857,   860,   861,   862,   863,   864,   865,   866,   869, 0};
 static const WCHAR* const cp_table[] = {uc437, uc720, uc737, uc771, uc775, uc850, uc852, uc855, uc857, uc860, uc861, uc862, uc863, uc864, uc865, uc866, uc869, 0};
 #endif
 
-
-/* OEM ==> Unicode */
-static WCHAR oem2uni_sbcs (	/* Returns Unicode character in UTF-16, zero on error */
-	WCHAR	oem,			/* OEM character to be converted (\x0080 to \x00FF) */
-	WORD	cp				/* Code page for the conversion */
+static WCHAR oem2uni_sbcs (
+	WCHAR	oem,
+	WORD	cp
 )
 {
 	const WCHAR* tbl = 0;
@@ -10454,69 +10415,56 @@ static WCHAR oem2uni_sbcs (	/* Returns Unicode character in UTF-16, zero on erro
 #if FF_CODE_PAGE == 0
 	UINT i;
 
-	for (i = 0; cp_code[i] && cp_code[i] != cp; i++) ;		/* Find conversion table */
+	for (i = 0; cp_code[i] && cp_code[i] != cp; i++) ;
 	tbl = cp_table[i];
 #else
-	if (cp == FF_CODE_PAGE) tbl = CVTBL(uc, FF_CODE_PAGE);	/* Conversion table */
+	if (cp == FF_CODE_PAGE) tbl = CVTBL(uc, FF_CODE_PAGE);
 #endif
 	oem -= 0x80;
-	if (tbl && oem < 0x80) uni = tbl[oem];	/* Table conversion */
+	if (tbl && oem < 0x80) uni = tbl[oem];
 	return uni;
 }
 
-
-
-/* Unicode ==> OEM */
-static WCHAR uni2oem_sbcs (	/* Returns OEM code character, zero on error */
-	DWORD	uni,			/* UTF-16 character to be converted (U+0080 to U+FFFF) */
-	WORD	cp				/* Code page for the conversion */
+static WCHAR uni2oem_sbcs (
+	DWORD	uni,
+	WORD	cp
 )
 {
 	const WCHAR* tbl = 0;
 	WCHAR oem = 0;
 	UINT i;
 
-
 #if FF_CODE_PAGE == 0
-	for (i = 0; cp_code[i] && cp_code[i] != cp; i++) ;		/* Find conversion table */
+	for (i = 0; cp_code[i] && cp_code[i] != cp; i++) ;
 	tbl = cp_table[i];
 #else
-	if (cp == FF_CODE_PAGE) tbl = CVTBL(uc, FF_CODE_PAGE);	/* Conversion table */
+	if (cp == FF_CODE_PAGE) tbl = CVTBL(uc, FF_CODE_PAGE);
 #endif
-	if (tbl) {	/* Is it a valid code page? */
-		for (i = 0; i < 0x80 && uni != tbl[i]; i++) ;	/* Incremental search */
+	if (tbl) {
+		for (i = 0; i < 0x80 && uni != tbl[i]; i++) ;
 		oem = (i + 0x80) & 0xFF;
 	}
 	return oem;
 }
-#endif	/* #if FF_CODE_PAGE < 900 */
-
-
-
+#endif
 
 #if FF_CODE_PAGE >= 900 || FF_CODE_PAGE == 0
-/*------------------------------------------------------------------------*/
-/* OEM <==> Unicode Conversions for DBCS                                  */
-/*------------------------------------------------------------------------*/
 
-/* OEM ==> Unicode */
-static WCHAR oem2uni_dbcs (	/* Returns in UTF-16, zero on error */
-	WCHAR oem,				/* Extended code to convert (\x0080 to \xFFFF) */
-	WORD cp					/* Code page */
+static WCHAR oem2uni_dbcs (
+	WCHAR oem,
+	WORD cp
 )
 {
-	BYTE hb = oem >> 8, lb = oem & 0xFF;	/* 1st byte and 2nd byte */
+	BYTE hb = oem >> 8, lb = oem & 0xFF;
 	UINT i;
 	WCHAR uni = 0;
 
-
 	switch (cp) {
 #if FF_CODE_PAGE == 932 || FF_CODE_PAGE == 0
-	case 932:	/* Japanese Shift JIS */
-		/* Gather multi-part 7389 code points into a linear 8147-point block */
-		if (oem >= 161 && oem <= 223) {	/* 63 half-width Kana */
+	case 932:
+		if (oem >= 161 && oem <= 223) {
 			i = oem - 161;
-		} else {						/* 7326 full-width codes */
+		} else {
 			if (lb == 127) break;
 			if (lb >= 128) lb--;
 			lb -= 64;
@@ -10541,12 +10489,11 @@ static WCHAR oem2uni_dbcs (	/* Returns in UTF-16, zero on error */
 		break;
 #endif
 #if FF_CODE_PAGE == 936 || FF_CODE_PAGE == 0
-	case 936:	/* Simplified Chinese GBK */
-		if (oem == 0x0080) {	/* A unique single byte code */
+	case 936:
+		if (oem == 0x0080) {
 			uni = 0x20AC; break;
 		}
-		/* Gather multi-part 21791 code points into a linear 22610-point block */
-		if (lb <= 160 && hb >= 161) {	/* Shift GBK/4 and GBK5 */
+		if (lb <= 160 && hb >= 161) {
 			if (hb < 168) break;
 			hb -= 7;
 		}
@@ -10561,12 +10508,11 @@ static WCHAR oem2uni_dbcs (	/* Returns in UTF-16, zero on error */
 		break;
 #endif
 #if FF_CODE_PAGE == 949 || FF_CODE_PAGE == 0
-	case 949:	/* Korean UHC */
-		/* Gather multi-part 17048 code points into a linear 17348-point block */
-		if (hb >= 202 && lb >= 161) {	/* 3/5 of Wansung */
+	case 949:
+		if (hb >= 202 && lb >= 161) {
 			if (hb >= 254 || lb == 255) break;
 			i = (hb - 202) * 94 + lb - 161;
-		} else {						/* Extended Hangul + 2/5 of Wansung */
+		} else {
 			if (hb >= 173 && lb >= 161) {
 				if (hb < 176) break;
 				hb -= 3;
@@ -10589,8 +10535,7 @@ static WCHAR oem2uni_dbcs (	/* Returns in UTF-16, zero on error */
 		break;
 #endif
 #if FF_CODE_PAGE == 950 || FF_CODE_PAGE == 0
-	case 950:	/* Traditional Chinese Big5 */
-		/* Gather multi-part 13503 code points into a linear 13659-point block */
+	case 950:
 		if (hb >= 199) {
 			if (hb < 201) break;
 			hb -= 2;
@@ -10611,12 +10556,9 @@ static WCHAR oem2uni_dbcs (	/* Returns in UTF-16, zero on error */
 	return uni;
 }
 
-
-
-/* Unicode ==> OEM */
-static WCHAR uni2oem_dbcs (	/* Returns in OEM code, zero on error */
-	DWORD uni,				/* Unicode to conert (U+0080 to U+FFFF) */
-	WORD cp					/* Code page */
+static WCHAR uni2oem_dbcs (
+	DWORD uni,
+	WORD cp
 )
 {
 #if FF_CODE_PAGE == 936 || FF_CODE_PAGE == 950 || FF_CODE_PAGE == 0
@@ -10628,11 +10570,9 @@ static WCHAR uni2oem_dbcs (	/* Returns in OEM code, zero on error */
 	UINT n, li, hi;
 #endif
 
-
 	switch (cp) {
 #if FF_CODE_PAGE == 932 || FF_CODE_PAGE == 0
-	case 932:	/* Japanese */
-		/* Low-density scattered codes cannot be gathered, and so convert it in code pairs */
+	case 932:
 		li = 0; hi = sizeof uni2oem932 / 4 - 1;
 		for (n = 16; n; n--) {
 			i = li + (hi - li) / 2;
@@ -10647,8 +10587,7 @@ static WCHAR uni2oem_dbcs (	/* Returns in OEM code, zero on error */
 		break;
 #endif
 #if FF_CODE_PAGE == 936 || FF_CODE_PAGE == 0
-	case 936:	/* Simplified Chinese */
-		/* Gather scattered 21792 code points into a linear 26112-point block */
+	case 936:
 		if (hb >= 251) {
 			if (hb < 254) break;
 			hb -= 3;
@@ -10675,8 +10614,7 @@ static WCHAR uni2oem_dbcs (	/* Returns in OEM code, zero on error */
 		break;
 #endif
 #if FF_CODE_PAGE == 949 || FF_CODE_PAGE == 0
-	case 949:	/* Korean */
-		/* Low-density scattered codes cannot be gathered, and so convert it in code pairs */
+	case 949:
 		li = 0; hi = sizeof uni2oem949 / 4 - 1;
 		for (n = 16; n; n--) {
 			i = li + (hi - li) / 2;
@@ -10691,8 +10629,7 @@ static WCHAR uni2oem_dbcs (	/* Returns in OEM code, zero on error */
 		break;
 #endif
 #if FF_CODE_PAGE == 950 || FF_CODE_PAGE == 0
-	case 950:	/* Traditional Chinese */
-		/* Gather scattered 13503 code points into a linear 25088-point block */
+	case 950:
 		if (hb >= 251) {
 			if (hb < 254) break;
 			hb -= 3;
@@ -10725,22 +10662,15 @@ static WCHAR uni2oem_dbcs (	/* Returns in OEM code, zero on error */
 	}
 	return oem;
 }
-#endif	/* #if FF_CODE_PAGE >= 900 || FF_CODE_PAGE == 0 */
+#endif
 
-
-
-
-/*------------------------------------------------------------------------*/
-/* API: Unicode ==> OEM Conversion                                        */
-/*------------------------------------------------------------------------*/
-
-WCHAR ff_uni2oem (	/* Returns OEM code character, zero on error */
-	DWORD	uni,	/* UTF-16 encoded character to be converted */
-	WORD	cp		/* Code page for the conversion */
+WCHAR ff_uni2oem (
+	DWORD	uni,
+	WORD	cp
 )
 {
-	if (uni < 0x80) return (WCHAR)uni;	/* ASCII: pass-through */
-	if (uni >= 0x10000) return 0;		/* Surrogate pair: error */
+	if (uni < 0x80) return (WCHAR)uni;
+	if (uni >= 0x10000) return 0;
 #if FF_CODE_PAGE == 0
 	return cp < 900 ? uni2oem_sbcs(uni, cp) : uni2oem_dbcs(uni, cp);
 #elif FF_CODE_PAGE < 900
@@ -10750,19 +10680,12 @@ WCHAR ff_uni2oem (	/* Returns OEM code character, zero on error */
 #endif
 }
 
-
-
-
-/*------------------------------------------------------------------------*/
-/* API: OEM ==> Unicode Conversion                                        */
-/*------------------------------------------------------------------------*/
-
-WCHAR ff_oem2uni (	/* Returns Unicode character in UTF-16, zero on error */
-	WCHAR	oem,	/* OEM code to be converted (DBC if >=0x100) */
-	WORD	cp		/* Code page for the conversion */
+WCHAR ff_oem2uni (
+	WCHAR	oem,
+	WORD	cp
 )
 {
-	if (oem < 0x80) return oem;	/* ASCII: pass-through */
+	if (oem < 0x80) return oem;
 #if FF_CODE_PAGE == 0
 	return cp < 900 ? oem2uni_sbcs(oem, cp) : oem2uni_dbcs(oem, cp);
 #elif FF_CODE_PAGE < 900
@@ -10772,33 +10695,22 @@ WCHAR ff_oem2uni (	/* Returns Unicode character in UTF-16, zero on error */
 #endif
 }
 
-
-
-
-/*------------------------------------------------------------------------*/
-/* API: Unicode Up-case Conversion                                        */
-/*------------------------------------------------------------------------*/
-
-DWORD ff_wtoupper (	/* Returns up-converted code point */
-	DWORD uni		/* Unicode code point to be up-converted */
+DWORD ff_wtoupper (
+	DWORD uni
 )
 {
 	const WORD* p;
 	WORD uc, bc, nc, cmd;
-	static const WORD cvt1[] = {	/* Compressed up conversion table for U+0000 - U+0FFF */
-		/* Basic Latin */
+	static const WORD cvt1[] = {
 		0x0061,0x031A,
-		/* Latin-1 Supplement */
 		0x00E0,0x0317,
 		0x00F8,0x0307,
 		0x00FF,0x0001,0x0178,
-		/* Latin Extended-A */
 		0x0100,0x0130,
 		0x0132,0x0106,
 		0x0139,0x0110,
 		0x014A,0x012E,
 		0x0179,0x0106,
-		/* Latin Extended-B */
 		0x0180,0x004D,0x0243,0x0181,0x0182,0x0182,0x0184,0x0184,0x0186,0x0187,0x0187,0x0189,0x018A,0x018B,0x018B,0x018D,0x018E,0x018F,0x0190,0x0191,0x0191,0x0193,0x0194,0x01F6,0x0196,0x0197,0x0198,0x0198,0x023D,0x019B,0x019C,0x019D,0x0220,0x019F,0x01A0,0x01A0,0x01A2,0x01A2,0x01A4,0x01A4,0x01A6,0x01A7,0x01A7,0x01A9,0x01AA,0x01AB,0x01AC,0x01AC,0x01AE,0x01AF,0x01AF,0x01B1,0x01B2,0x01B3,0x01B3,0x01B5,0x01B5,0x01B7,0x01B8,0x01B8,0x01BA,0x01BB,0x01BC,0x01BC,0x01BE,0x01F7,0x01C0,0x01C1,0x01C2,0x01C3,0x01C4,0x01C5,0x01C4,0x01C7,0x01C8,0x01C7,0x01CA,0x01CB,0x01CA,
 		0x01CD,0x0110,
 		0x01DD,0x0001,0x018E,
@@ -10808,9 +10720,7 @@ DWORD ff_wtoupper (	/* Returns up-converted code point */
 		0x0222,0x0112,
 		0x023A,0x0009,0x2C65,0x023B,0x023B,0x023D,0x2C66,0x023F,0x0240,0x0241,0x0241,
 		0x0246,0x010A,
-		/* IPA Extensions */
 		0x0253,0x0040,0x0181,0x0186,0x0255,0x0189,0x018A,0x0258,0x018F,0x025A,0x0190,0x025C,0x025D,0x025E,0x025F,0x0193,0x0261,0x0262,0x0194,0x0264,0x0265,0x0266,0x0267,0x0197,0x0196,0x026A,0x2C62,0x026C,0x026D,0x026E,0x019C,0x0270,0x0271,0x019D,0x0273,0x0274,0x019F,0x0276,0x0277,0x0278,0x0279,0x027A,0x027B,0x027C,0x2C64,0x027E,0x027F,0x01A6,0x0281,0x0282,0x01A9,0x0284,0x0285,0x0286,0x0287,0x01AE,0x0244,0x01B1,0x01B2,0x0245,0x028D,0x028E,0x028F,0x0290,0x0291,0x01B7,
-		/* Greek, Coptic */
 		0x037B,0x0003,0x03FD,0x03FE,0x03FF,
 		0x03AC,0x0004,0x0386,0x0388,0x0389,0x038A,
 		0x03B1,0x0311,
@@ -10819,7 +10729,6 @@ DWORD ff_wtoupper (	/* Returns up-converted code point */
 		0x03CC,0x0003,0x038C,0x038E,0x038F,
 		0x03D8,0x0118,
 		0x03F2,0x000A,0x03F9,0x03F3,0x03F4,0x03F5,0x03F6,0x03F7,0x03F7,0x03F9,0x03FA,0x03FA,
-		/* Cyrillic */
 		0x0430,0x0320,
 		0x0450,0x0710,
 		0x0460,0x0122,
@@ -10827,18 +10736,14 @@ DWORD ff_wtoupper (	/* Returns up-converted code point */
 		0x04C1,0x010E,
 		0x04CF,0x0001,0x04C0,
 		0x04D0,0x0144,
-		/* Armenian */
 		0x0561,0x0426,
 
-		0x0000	/* EOT */
+		0x0000
 	};
-	static const WORD cvt2[] = {	/* Compressed up conversion table for U+1000 - U+FFFF */
-		/* Phonetic Extensions */
+	static const WORD cvt2[] = {
 		0x1D7D,0x0001,0x2C63,
-		/* Latin Extended Additional */
 		0x1E00,0x0196,
 		0x1EA0,0x015A,
-		/* Greek Extended */
 		0x1F00,0x0608,
 		0x1F10,0x0606,
 		0x1F20,0x0608,
@@ -10856,50 +10761,42 @@ DWORD ff_wtoupper (	/* Returns up-converted code point */
 		0x1FE0,0x0602,
 		0x1FE5,0x0001,0x1FEC,
 		0x1FF3,0x0001,0x1FFC,
-		/* Letterlike Symbols */
 		0x214E,0x0001,0x2132,
-		/* Number forms */
 		0x2170,0x0210,
 		0x2184,0x0001,0x2183,
-		/* Enclosed Alphanumerics */
 		0x24D0,0x051A,
 		0x2C30,0x042F,
-		/* Latin Extended-C */
 		0x2C60,0x0102,
 		0x2C67,0x0106, 0x2C75,0x0102,
-		/* Coptic */
 		0x2C80,0x0164,
-		/* Georgian Supplement */
 		0x2D00,0x0826,
-		/* Full-width */
 		0xFF41,0x031A,
 
-		0x0000	/* EOT */
+		0x0000
 	};
 
-
-	if (uni < 0x10000) {	/* Is it in BMP? */
+	if (uni < 0x10000) {
 		uc = (WORD)uni;
 		p = uc < 0x1000 ? cvt1 : cvt2;
 		for (;;) {
-			bc = *p++;								/* Get the block base */
-			if (bc == 0 || uc < bc) break;			/* Not matched? */
-			nc = *p++; cmd = nc >> 8; nc &= 0xFF;	/* Get processing command and block size */
-			if (uc < bc + nc) {	/* In the block? */
+			bc = *p++;
+			if (bc == 0 || uc < bc) break;
+			nc = *p++; cmd = nc >> 8; nc &= 0xFF;
+			if (uc < bc + nc) {
 				switch (cmd) {
-				case 0:	uc = p[uc - bc]; break;		/* Table conversion */
-				case 1:	uc -= (uc - bc) & 1; break;	/* Case pairs */
-				case 2: uc -= 16; break;			/* Shift -16 */
-				case 3:	uc -= 32; break;			/* Shift -32 */
-				case 4:	uc -= 48; break;			/* Shift -48 */
-				case 5:	uc -= 26; break;			/* Shift -26 */
-				case 6:	uc += 8; break;				/* Shift +8 */
-				case 7: uc -= 80; break;			/* Shift -80 */
-				case 8:	uc -= 0x1C60; break;		/* Shift -0x1C60 */
+				case 0:	uc = p[uc - bc]; break;
+				case 1:	uc -= (uc - bc) & 1; break;
+				case 2: uc -= 16; break;
+				case 3:	uc -= 32; break;
+				case 4:	uc -= 48; break;
+				case 5:	uc -= 26; break;
+				case 6:	uc += 8; break;
+				case 7: uc -= 80; break;
+				case 8:	uc -= 0x1C60; break;
 				}
 				break;
 			}
-			if (cmd == 0) p += nc;	/* Skip table if needed */
+			if (cmd == 0) p += nc;
 		}
 		uni = uc;
 	}
@@ -10907,4 +10804,4 @@ DWORD ff_wtoupper (	/* Returns up-converted code point */
 	return uni;
 }
 
-#endif /* #if FF_USE_LFN */
+#endif

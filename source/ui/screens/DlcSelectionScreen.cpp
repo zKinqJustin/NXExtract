@@ -1,10 +1,3 @@
-/*
- * DlcSelectionScreen.cpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #include "ui/screens/DlcSelectionScreen.hpp"
 #include "app/AppSettings.hpp"
 #include "storage/PathUtils.hpp"
@@ -167,7 +160,6 @@ void DlcSelectionScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsi
 
     m_list->frame(ctx);
 
-    // Header bar
     nvgBeginPath(vg);
     nvgRect(vg, fx, fy, fw, static_cast<float>(kHeaderHeight));
     nvgFillColor(vg, a(Palette::headerBg()));
@@ -194,4 +186,4 @@ void DlcSelectionScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsi
     m_footer->frame(ctx);
 }
 
-} // namespace nxextract::ui
+}

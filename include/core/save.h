@@ -54,7 +54,7 @@ typedef enum {
 typedef struct save_ctx_t save_ctx_t;
 
 typedef struct {
-    u32 magic; /* "DISF". */
+    u32 magic;
     u32 version;
     u8 hash[0x20];
     u64 file_map_entry_offset;
@@ -118,7 +118,7 @@ typedef struct {
 NXDT_ASSERT(duplex_info_t, 0x14);
 
 typedef struct {
-    u32 magic; /* "DPFS". */
+    u32 magic;
     u32 version;
     duplex_info_t layers[3];
 } duplex_header_t;
@@ -135,7 +135,7 @@ typedef struct {
 NXDT_ASSERT(journal_map_header_t, 0x10);
 
 typedef struct {
-    u32 magic; /* "JNGL". */
+    u32 magic;
     u32 version;
     u64 total_size;
     u64 journal_size;
@@ -145,7 +145,7 @@ typedef struct {
 NXDT_ASSERT(journal_header_t, 0x20);
 
 typedef struct {
-    u32 magic; /* "SAVE". */
+    u32 magic;
     u32 version;
     u64 block_count;
     u64 block_size;
@@ -168,7 +168,7 @@ typedef struct {
 NXDT_ASSERT(fat_header_t, 0x30);
 
 typedef struct {
-    u32 magic; /* "RMAP". */
+    u32 magic;
     u32 version;
     u32 map_entry_count;
     u32 map_segment_count;
@@ -427,7 +427,7 @@ NXDT_ASSERT(save_find_position_t, 0x14);
 #pragma pack(push, 1)
 typedef struct {
     u32 next_sibling;
-    union { /* Save table entry type. Size = 0x14. */
+    union {
         save_file_info_t save_file_info;
         save_find_position_t save_find_position;
     };
@@ -554,4 +554,4 @@ bool save_get_fat_storage_from_file_entry_by_path(save_ctx_t *ctx, const char *p
 }
 #endif
 
-#endif /* __SAVE_H__ */
+#endif

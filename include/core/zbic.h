@@ -28,16 +28,12 @@
 extern "C" {
 #endif
 
-/// Wrapper for ZSTD_decompressionMargin() that calculates the minimum buffer size required to carry out an in-place decompression.
-/// BIC support is enabled.
 size_t zbicGetInPlaceDecompressionBufferSize(const void *src, size_t src_size, size_t expected_dec_size);
 
-/// Wrapper for ZSTD_decompress() with support for in-place decompression.
-/// BIC support is enabled.
 size_t zbicDecompress(void *dst, size_t dst_size, const void *src, size_t src_size);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* __ZBIC_H__ */
+#endif

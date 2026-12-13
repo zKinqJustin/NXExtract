@@ -28,8 +28,6 @@
 extern "C" {
 #endif
 
-/// Used to store version numbers expressed in dot notation: "{major}.{minor}.{micro}-{major_relstep}.{minor_relstep}".
-/// Used by system version fields. 16-bit long relstep values were used by system version fields prior to HOS 3.0.0.
 typedef struct {
     union {
         u32 value;
@@ -50,8 +48,6 @@ typedef struct {
 
 NXDT_ASSERT(SystemVersion, 0x4);
 
-/// Used to store version numbers expressed in dot notation: "{release}.{private}".
-/// Used by application version fields.
 typedef struct {
     union {
         u32 value;
@@ -64,8 +60,6 @@ typedef struct {
 
 NXDT_ASSERT(ApplicationVersion, 0x4);
 
-/// Used to store version numbers expressed in dot notation: "{major}.{minor}.{micro}-{relstep}".
-/// Used by SDK version fields.
 typedef struct {
     union {
         u32 value;
@@ -80,7 +74,6 @@ typedef struct {
 
 NXDT_ASSERT(SdkAddOnVersion, 0x4);
 
-/// Convenient wrapper for all version structs.
 typedef struct {
     union {
         u32 value;
@@ -92,7 +85,6 @@ typedef struct {
 
 NXDT_ASSERT(Version, 0x4);
 
-/// Used by the SystemVersion title file (0100000000000809).
 typedef struct {
     u8 major;
     u8 minor;
@@ -101,10 +93,10 @@ typedef struct {
     u8 rev_major;
     u8 rev_minor;
     u8 reserved_2[0x2];
-    char platform[0x20];        ///< e.g. "NX".
-    char hash[0x40];            ///< e.g. "52971eebbba7ab9e6e23d73753aa63e0c3794b16".
-    char display_version[0x18]; ///< e.g. "19.0.0".
-    char display_title[0x80];   ///< e.g. "NintendoSDK Firmware for NX 19.0.0-4.0".
+    char platform[0x20];
+    char hash[0x40];
+    char display_version[0x18];
+    char display_title[0x80];
 } SystemVersionFile;
 
 NXDT_ASSERT(SystemVersionFile, 0x100);
@@ -113,4 +105,4 @@ NXDT_ASSERT(SystemVersionFile, 0x100);
 }
 #endif
 
-#endif  /* __HOS_VERSION_STRUCTS_H__ */
+#endif

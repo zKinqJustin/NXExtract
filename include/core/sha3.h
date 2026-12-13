@@ -48,7 +48,6 @@ extern "C" {
 void sha3##bits##ContextCreate(Sha3Context *out); \
 void sha3##bits##CalculateHash(void *dst, const void *src, size_t size);
 
-/// Context for SHA3 operations.
 typedef struct {
     size_t hash_size;
     size_t block_size;
@@ -57,22 +56,16 @@ typedef struct {
     bool finalized;
 } Sha3Context;
 
-/// SHA3-224 context creation and simple all-in-one calculation functions.
 _SHA3_CTX_OPS(224);
 
-/// SHA3-256 context creation and simple all-in-one calculation functions.
 _SHA3_CTX_OPS(256);
 
-/// SHA3-384 context creation and simple all-in-one calculation functions.
 _SHA3_CTX_OPS(384);
 
-/// SHA3-512 context creation and simple all-in-one calculation functions.
 _SHA3_CTX_OPS(512);
 
-/// Updates SHA3 context with data to hash.
 void sha3ContextUpdate(Sha3Context *ctx, const void *src, size_t size);
 
-/// Gets the context's output hash, finalizes the context.
 void sha3ContextGetHash(Sha3Context *ctx, void *dst);
 
 #undef _SHA3_CTX_OPS
@@ -81,4 +74,4 @@ void sha3ContextGetHash(Sha3Context *ctx, void *dst);
 }
 #endif
 
-#endif /* __SHA3_H__ */
+#endif

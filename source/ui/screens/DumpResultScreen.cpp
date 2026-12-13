@@ -1,10 +1,3 @@
-/*
- * DumpResultScreen.cpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #include "ui/screens/DumpResultScreen.hpp"
 #include "storage/PathUtils.hpp"
 #include "ui/theme/Theme.hpp"
@@ -77,8 +70,6 @@ void DumpResultScreen::returnToLibrary() {
     if (m_returning) return;
     m_returning = true;
 
-    // Remove any hidden intermediate screens (GameDetailsScreen, DlcSelectionScreen, DumpProgressScreen)
-    // directly beneath us so a single balanced popView() fades smoothly back to GameLibraryScreen.
     auto& viewStack = brls::Application::getViewStack();
     auto& focusStack = brls::Application::getFocusStack();
 
@@ -136,7 +127,6 @@ void DumpResultScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsign
 
     m_list->frame(ctx);
 
-    // Header
     nvgBeginPath(vg);
     nvgRect(vg, fx, fy, fw, static_cast<float>(kHeaderHeight));
     nvgFillColor(vg, a(Palette::headerBg()));
@@ -153,7 +143,6 @@ void DumpResultScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsign
     nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
     nvgText(vg, fx + 36.0f, midY, "Dump-Ergebnis", nullptr);
 
-    // Summary banner area
     const float bannerAreaY = fy + static_cast<float>(kHeaderHeight);
     nvgBeginPath(vg);
     nvgRect(vg, fx, bannerAreaY, fw, static_cast<float>(kSummaryHeight));
@@ -186,7 +175,6 @@ void DumpResultScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsign
     nvgStrokeWidth(vg, 1.5f);
     nvgStroke(vg);
 
-    // Left accent bar
     nvgBeginPath(vg);
     nvgRoundedRect(vg, cardX + 2.0f, cardY + 14.0f, 5.0f, cardH - 28.0f, 3.0f);
     nvgFillColor(vg, a(accentColor));
@@ -207,7 +195,6 @@ void DumpResultScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsign
     nvgFillColor(vg, a(Palette::textSecondary()));
     nvgText(vg, tx, cardY + 62.0f, ellipsizeText(vg, pathLine, cardW - 48.0f).c_str(), nullptr);
 
-    // Compact summary pills: Base / Update / DLCs / Overall counts
     float px = tx;
     const float py = cardY + 92.0f;
     px += drawPillBadge(vg, px, py, 26.0f,
@@ -239,4 +226,4 @@ void DumpResultScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsign
     m_footer->frame(ctx);
 }
 
-} // namespace nxextract::ui
+}

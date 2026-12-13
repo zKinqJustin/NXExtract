@@ -1,10 +1,3 @@
-/*
- * AppSettings.cpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #include "app/AppSettings.hpp"
 
 #include <core/nxdt_utils.h>
@@ -66,5 +59,4 @@ void AppSettings::resetDefaults() {
     configResetSettings();
 }
 
-} // namespace nxextract::app
-
+}

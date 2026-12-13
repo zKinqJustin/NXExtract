@@ -1,10 +1,3 @@
-/*
- * DumpResultScreen.hpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #pragma once
 
 #include "dump/DumpTypes.hpp"
@@ -14,8 +7,6 @@
 
 namespace nxextract::ui {
 
-/// Final dump report screen displaying succeeded, skipped, and failed items,
-/// exact SD-card destination path, and direct return to the game library.
 class DumpResultScreen : public brls::View {
   public:
     static constexpr unsigned kHeaderHeight  = 76;
@@ -39,4 +30,4 @@ class DumpResultScreen : public brls::View {
     bool m_returning = false;
 };
 
-} // namespace nxextract::ui
+}

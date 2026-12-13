@@ -1,10 +1,3 @@
-/*
- * test_main.cpp
- *
- * Host C++20 unit test suite for platform-independent NXExtract components.
- * Copyright (c) 2026, zKinqJustin. Licensed under GPL-3.0.
- */
-
 #include "dump/DumpJob.hpp"
 #include "storage/MetadataWriter.hpp"
 #include "storage/PathUtils.hpp"
@@ -61,7 +54,7 @@ GameEntry makeSampleGame(uint64_t appId, const std::string& name, bool hasBase, 
         g.update.hasExeFs = true;
     }
 
-    for (int i = dlcCount; i >= 1; --i) { // intentionally reverse order to verify deterministic sorting
+    for (int i = dlcCount; i >= 1; --i) {
         DlcEntry d;
         d.index = static_cast<uint32_t>(i);
         d.titleId = (appId & 0xFFFFFFFFFFFFF000ULL) + 0x1000ULL + static_cast<uint64_t>(i);
@@ -87,12 +80,10 @@ void testPathSanitization() {
     CHECK(sanitizeSegment("nul.txt") == "_nul.txt");
     CHECK(sanitizeSegment("  ..Leading & Trailing..  ") == "Leading & Trailing");
 
-    // UTF-8 safe truncation (multi-byte Japanese characters: 3 bytes each)
-    std::string jp = "\xE3\x83\x9E\xE3\x83\xAA\xE3\x82\xAA\xE3\x82\xAB\xE3\x83\xBC\xE3\x83\x88"; // 6 chars = 18 bytes
+    std::string jp = "\xE3\x83\x9E\xE3\x83\xAA\xE3\x82\xAA\xE3\x82\xAB\xE3\x83\xBC\xE3\x83\x88";
     std::string trunc = sanitizeSegment(jp, 10);
-    CHECK(trunc.size() == 9); // Must not split a 3-byte codepoint
+    CHECK(trunc.size() == 9);
 
-    // Path traversal checks
     CHECK(isSafeRelativePath("Base/RomFS/data/stage.bin"));
     CHECK(!isSafeRelativePath(""));
     CHECK(!isSafeRelativePath("/etc/passwd"));
@@ -102,12 +93,10 @@ void testPathSanitization() {
     CHECK(!isSafeRelativePath("a\\b"));
     CHECK(!isSafeRelativePath("C:/Windows"));
 
-    // Path joining
     CHECK(joinPath("sdmc:/NXExtract", "Game") == "sdmc:/NXExtract/Game");
     CHECK(joinPath("sdmc:/NXExtract/", "/Game") == "sdmc:/NXExtract/Game");
     CHECK(joinPath("sdmc:/", "NXExtract") == "sdmc:/NXExtract");
 
-    // Formatting
     CHECK(formatTitleId(0x0100152000022000ULL) == "0100152000022000");
     CHECK(formatByteSize(0) == "0 B");
     CHECK(formatByteSize(512) == "512 B");
@@ -170,7 +159,6 @@ void testMetadataSerialization() {
     CHECK(json.find("titlekey") == std::string::npos);
     CHECK(json.find("master_key") == std::string::npos);
 
-    // File write round-trip
     auto tmpPath = std::filesystem::temp_directory_path() / "nxextract_test_dump_info.json";
     std::string err;
     CHECK(writeDumpInfoJsonFile(tmpPath.string(), rec, &err));
@@ -184,7 +172,6 @@ void testMetadataSerialization() {
 void testDumpJobPlanningAndSeparation() {
     GameEntry fullGame = makeSampleGame(0x0100152000022000ULL, "Mario Kart 8 Deluxe", true, true, 2);
 
-    // 1. Complete Dump ordering: Base -> Update -> DLC 1 -> DLC 2
     DumpPlan fullPlan = buildDumpPlan(fullGame, DumpMode::CompleteDump, {true, true});
     CHECK(fullPlan.valid);
     CHECK(fullPlan.gameRootDir == "sdmc:/NXExtract/Mario Kart 8 Deluxe");
@@ -201,25 +188,21 @@ void testDumpJobPlanningAndSeparation() {
     CHECK(fullPlan.items[3].relativeSubdir == "DLC/DLC 002 [0100152000023002]");
     CHECK(fullPlan.preSkipped.empty());
 
-    // 2. Empty area selection rejected
     DumpPlan noArea = buildDumpPlan(fullGame, DumpMode::BaseOnly, {false, false});
     CHECK(!noArea.valid);
 
-    // 3. Single DLC selection
     DumpPlan oneDlc = buildDumpPlan(fullGame, DumpMode::DlcSelection, {true, false}, {0x0100152000023002ULL});
     CHECK(oneDlc.valid);
     CHECK(oneDlc.items.size() == 1);
     CHECK(oneDlc.items[0].dlcIndex == 2);
     CHECK(oneDlc.items[0].wantRomFs && !oneDlc.items[0].wantExeFs);
 
-    // 4. Missing update/DLC in CompleteDump -> preSkipped, NOT error!
     GameEntry baseOnlyGame = makeSampleGame(0x0100222000010000ULL, "Indie Game", true, false, 0);
     DumpPlan missingPlan = buildDumpPlan(baseOnlyGame, DumpMode::CompleteDump, {true, true});
     CHECK(missingPlan.valid);
     CHECK(missingPlan.items.size() == 1);
-    CHECK(missingPlan.preSkipped.size() == 2); // Update + DLCs recorded as skipped
+    CHECK(missingPlan.preSkipped.size() == 2);
 
-    // 5. UpdateOnly when Update is missing -> validation error
     DumpPlan noUpdatePlan = buildDumpPlan(baseOnlyGame, DumpMode::UpdateOnly, {true, true});
     CHECK(!noUpdatePlan.valid);
 }
@@ -229,7 +212,6 @@ void testResultAggregationAndCancelStates() {
     DumpPlan plan = buildDumpPlan(g, DumpMode::CompleteDump, {true, true});
     CHECK(plan.valid);
 
-    // Simulate Base OK, Update OK, DLC 1 Failed (must NOT abort DLC 2), DLC 2 OK
     std::vector<DumpItemResult> results(4);
     results[0].item = plan.items[0];
     results[0].overallStatus = DumpStageStatus::Succeeded;
@@ -262,7 +244,6 @@ void testResultAggregationAndCancelStates() {
     CHECK(summary.baseSummaryStatus == DumpStageStatus::Succeeded);
     CHECK(summary.updateSummaryStatus == DumpStageStatus::Succeeded);
 
-    // Simulate cancellation mid-dump
     results[3].overallStatus = DumpStageStatus::Cancelled;
     results[3].filesWritten = 0;
     results[3].bytesWritten = 0;
@@ -293,10 +274,9 @@ void testLibraryFilterAndSort() {
     CHECK(games[tid[2]].appId == 0x0100300000000000ULL);
 
     auto byContent = filterAndSortGames(games, "", LibrarySortMode::ContentCountDesc);
-    CHECK(games[byContent[0]].name == "Zelda"); // 4 contents
-    CHECK(games[byContent[2]].name == "Animal Crossing"); // 1 content
+    CHECK(games[byContent[0]].name == "Zelda");
+    CHECK(games[byContent[2]].name == "Animal Crossing");
 
-    // Case-insensitive search by name and Title ID
     auto searchName = filterAndSortGames(games, "kart", LibrarySortMode::NameAsc);
     CHECK(searchName.size() == 1 && games[searchName[0]].name == "Mario Kart 8");
 
@@ -304,7 +284,7 @@ void testLibraryFilterAndSort() {
     CHECK(searchTid.size() == 1 && games[searchTid[0]].name == "Zelda");
 }
 
-} // namespace
+}
 
 int main() {
     testPathSanitization();
@@ -317,4 +297,3 @@ int main() {
     std::cout << "NXExtract Host Unit Tests: " << g_passed << " passed, " << g_failed << " failed.\n";
     return g_failed == 0 ? 0 : 1;
 }
-

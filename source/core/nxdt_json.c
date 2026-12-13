@@ -49,14 +49,12 @@ struct json_object *jsonParseFromString(const char *str, size_t size)
         return NULL;
     }
 
-    /* Calculate string size if it wasn't provided. */
     if (!size) size = (strlen(str) + 1);
 
     struct json_tokener *tok = NULL;
     struct json_object *obj = NULL;
     enum json_tokener_error jerr = json_tokener_success;
 
-    /* Allocate tokener. */
     tok = json_tokener_new();
     if (!tok)
     {
@@ -64,7 +62,6 @@ struct json_object *jsonParseFromString(const char *str, size_t size)
         goto end;
     }
 
-    /* Parse JSON buffer. */
     obj = json_tokener_parse_ex(tok, str, (int)size);
     if ((jerr = json_tokener_get_error(tok)) != json_tokener_success)
     {
@@ -95,14 +92,12 @@ struct json_object *jsonGetObjectByPath(const struct json_object *obj, const cha
         return NULL;
     }
 
-    /* Duplicate path to avoid problems with strtok_r(). */
     if (!(path_dup = strdup(path)))
     {
         LOG_MSG_ERROR("Unable to duplicate input path! (\"%s\").", path);
         return NULL;
     }
 
-    /* Tokenize input path. */
     pch = strtok_r(path_dup, "/", &state);
     if (!pch)
     {
@@ -117,25 +112,20 @@ struct json_object *jsonGetObjectByPath(const struct json_object *obj, const cha
         pch = strtok_r(NULL, "/", &state);
         if (pch || !out_last_element)
         {
-            /* Retrieve JSON object using the current path element. */
             if (!json_object_object_get_ex(parent_obj, prev_pch, &child_obj))
             {
                 LOG_MSG_ERROR("Failed to retrieve JSON object by key for \"%s\"! (\"%s\").", prev_pch, path);
                 break;
             }
 
-            /* Update parent and child pointers if we can still proceed. */
             if (pch)
             {
                 parent_obj = child_obj;
                 child_obj = NULL;
             }
         } else {
-            /* No additional path elements can be found + the user wants the string for the last path element. */
-            /* Let's start by setting the last parent object as the return value. */
-            child_obj = (struct json_object*)parent_obj; /* Drop the const. */
+            child_obj = (struct json_object*)parent_obj;
 
-            /* Duplicate last path element string. */
             *out_last_element = strdup(prev_pch);
             if (!*out_last_element)
             {
@@ -154,14 +144,12 @@ end:
 void jsonLogLastError(void)
 {
     size_t str_len = 0;
-    char *str = (char*)json_util_get_last_err(); /* Drop the const. */
+    char *str = (char*)json_util_get_last_err();
     if (!str || !(str_len = strlen(str))) return;
 
-    /* Remove line breaks. */
     if (str[str_len - 1] == '\n') str[--str_len] = '\0';
     if (str[str_len - 1] == '\r') str[--str_len] = '\0';
 
-    /* Log error message. */
     LOG_MSG_ERROR("%s", str);
 }
 
@@ -173,8 +161,6 @@ JSON_SETTER(Integer, int, int, INT32_MIN, INT32_MAX);
 
 JSON_GETTER(String, const char*, string);
 JSON_SETTER(String, const char*, string);
-
-/* Special handling for JSON arrays. */
 
 struct json_object *jsonGetArray(const struct json_object *obj, const char *path)
 {
@@ -195,7 +181,6 @@ bool jsonSetArray(const struct json_object *obj, const char *path, struct json_o
     struct json_object *parent_obj = NULL;
     char *key = NULL;
 
-    /* Get parent JSON object. */
     parent_obj = jsonGetObjectByPath(obj, path, &key);
     if (!parent_obj)
     {
@@ -203,14 +188,12 @@ bool jsonSetArray(const struct json_object *obj, const char *path, struct json_o
         return false;
     }
 
-    /* Set new JSON array. */
     if (json_object_object_add(parent_obj, key, value) != 0)
     {
         LOG_MSG_ERROR("json_object_object_add failed! (\"%s\").", path);
         goto end;
     }
 
-    /* Update return value. */
     ret = true;
 
 end:

@@ -1,10 +1,3 @@
-/*
- * GameDetailsScreen.hpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #pragma once
 
 #include "dump/DumpTypes.hpp"
@@ -18,9 +11,6 @@
 
 namespace nxextract::ui {
 
-/// Game detail and dump configuration screen.
-/// Shows available Base Game / Update / DLC contents, lets the user pick dump mode
-/// and RomFS/ExeFS areas, resolves folder conflicts via dialog, and starts extraction.
 class GameDetailsScreen : public brls::View {
   public:
     static constexpr unsigned kHeaderHeight = 76;
@@ -58,4 +48,4 @@ class GameDetailsScreen : public brls::View {
     NVGcontext* m_vgOwner = nullptr;
 };
 
-} // namespace nxextract::ui
+}

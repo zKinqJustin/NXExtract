@@ -1,10 +1,3 @@
-/*
- * ExeFsDumper.hpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #pragma once
 
 #include <core/nxdt_utils.h>
@@ -33,12 +26,9 @@ struct AreaExtractionOutcome {
 
 class ExeFsDumper {
   public:
-    /// Extracts all files from an initialized ExeFS PartitionFileSystemContext into targetDir.
-    /// Verifies exact file and byte counts and checks cancellation between every chunk.
     static AreaExtractionOutcome extract(PartitionFileSystemContext* pfsCtx,
                                          const std::string& targetDir,
                                          const StreamProgressCallbacks& cb);
 };
 
-} // namespace nxextract::dump
-
+}

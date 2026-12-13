@@ -1,10 +1,3 @@
-/*
- * GameDetailsScreen.cpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #include "ui/screens/GameDetailsScreen.hpp"
 #include "app/AppSettings.hpp"
 #include "dump/DumpJob.hpp"
@@ -23,7 +16,6 @@ GameDetailsScreen::GameDetailsScreen(titles::GameEntry* game, bool disambiguateF
     m_areas.exeFs = app::AppSettings::defaultExeFs();
 
     if (m_game) {
-        // Probe exact NCA sections (RomFS / ExeFS / Sparse) and NACP display version on open
         titles::TitleScanner::probeGameContentSections(*m_game);
         for (const auto& dlc : m_game->dlcs) {
             m_selectedDlcIds.push_back(dlc.titleId);
@@ -62,7 +54,6 @@ GameDetailsScreen::~GameDetailsScreen() {
 void GameDetailsScreen::buildOptionsList() {
     if (!m_game) return;
 
-    // Section 1: Filesystem areas (RomFS / ExeFS)
     m_list->addView(new brls::Header("DATEISYSTEMBEREICHE", false));
 
     m_romFsToggle = new brls::ToggleListItem(
@@ -87,10 +78,8 @@ void GameDetailsScreen::buildOptionsList() {
     });
     m_list->addView(m_exeFsToggle);
 
-    // Section 2: Dump Modes (only actually installed & available contents are selectable)
     m_list->addView(new brls::Header("INHALTE EXTRAHIEREN", false));
 
-    // A. Base Game
     if (m_game->base.available) {
         std::string desc = "Speicherort: " + std::string(titles::storageOriginLabel(m_game->base.storage)) +
                            "  ·  Größe: " + storage::formatByteSize(m_game->base.totalSize);
@@ -108,7 +97,6 @@ void GameDetailsScreen::buildOptionsList() {
         m_list->addView(baseItem);
     }
 
-    // B. Update
     if (m_game->update.available) {
         std::string desc = "Speicherort: " + std::string(titles::storageOriginLabel(m_game->update.storage)) +
                            "  ·  Größe: " + storage::formatByteSize(m_game->update.totalSize);
@@ -123,7 +111,6 @@ void GameDetailsScreen::buildOptionsList() {
         m_list->addView(updItem);
     }
 
-    // C. DLC Selection
     if (!m_game->dlcs.empty()) {
         std::string sub = std::to_string(m_game->dlcs.size()) +
                           (m_game->dlcs.size() == 1 ? " DLC erkannt" : " DLCs erkannt") +
@@ -152,7 +139,6 @@ void GameDetailsScreen::buildOptionsList() {
         m_list->addView(dlcItem);
     }
 
-    // D. Complete Dump (Base + Update + all DLCs sequentially)
     {
         std::string parts;
         if (m_game->base.available) parts += "Base Game";
@@ -278,16 +264,13 @@ void GameDetailsScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsig
         }
     }
 
-    // Background
     nvgBeginPath(vg);
     nvgRect(vg, fx, fy, fw, fh);
     nvgFillColor(vg, a(Palette::background()));
     nvgFill(vg);
 
-    // Interactive options list (rendered first so header/hero cleanly frame it)
     m_list->frame(ctx);
 
-    // Header bar
     nvgBeginPath(vg);
     nvgRect(vg, fx, fy, fw, static_cast<float>(kHeaderHeight));
     nvgFillColor(vg, a(Palette::headerBg()));
@@ -312,7 +295,6 @@ void GameDetailsScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsig
                       a(Palette::cardElevated()), a(Palette::textSecondary()), fontRegular, 13.5f, 12.0f);
     }
 
-    // Hero banner panel
     const float heroY = fy + static_cast<float>(kHeaderHeight);
     nvgBeginPath(vg);
     nvgRect(vg, fx, heroY, fw, static_cast<float>(kHeroHeight));
@@ -373,7 +355,6 @@ void GameDetailsScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsig
         nvgFillColor(vg, a(Palette::textSecondary()));
         nvgText(vg, infoX, cardY + 64.0f, ellipsizeText(vg, metaLine, infoMaxW).c_str(), nullptr);
 
-        // 3 compact content status cards (Base / Update / DLC)
         const float pillY = cardY + 92.0f;
         const float pillH = 50.0f;
         const float pillGap = 14.0f;
@@ -425,8 +406,7 @@ void GameDetailsScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsig
         drawContentPill(2, "DLCs", dlcDetail, !m_game->dlcs.empty(), Palette::dlcViolet());
     }
 
-    // Persistent Footer
     m_footer->frame(ctx);
 }
 
-} // namespace nxextract::ui
+}

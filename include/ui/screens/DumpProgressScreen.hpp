@@ -1,10 +1,3 @@
-/*
- * DumpProgressScreen.hpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #pragma once
 
 #include "dump/DumpManager.hpp"
@@ -18,8 +11,6 @@
 
 namespace nxextract::ui {
 
-/// Live extraction progress screen with real-time progress bar, per-content checklist
-/// (for Complete Dump / multi-DLC), and controlled cancellation with confirmation dialog.
 class DumpProgressScreen : public brls::View {
   public:
     static constexpr unsigned kHeaderHeight = 76;
@@ -46,4 +37,4 @@ class DumpProgressScreen : public brls::View {
     bool m_cancelDialogOpen = false;
 };
 
-} // namespace nxextract::ui
+}

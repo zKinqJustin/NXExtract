@@ -23,12 +23,8 @@
 #include <core/cnmt.h>
 #include <core/title.h>
 
-/* Helper macros. */
-
-#define CNMT_MINIMUM_FILENAME_LENGTH    23  /* Content Meta Type + "_" + Title ID + ".cnmt". */
+#define CNMT_MINIMUM_FILENAME_LENGTH    23
 #define CNMT_ADD_FMT_STR(fmt, ...)      utilsAppendFormattedStringToBuffer(&xml_buf, &xml_buf_size, fmt, ##__VA_ARGS__)
-
-/* Global variables. */
 
 static const char *g_cnmtAttributeStrings[ContentMetaAttribute_Count] = {
     "IncludesExFatDriver",
@@ -36,8 +32,6 @@ static const char *g_cnmtAttributeStrings[ContentMetaAttribute_Count] = {
     "Compacted",
     "ProperProgramExists"
 };
-
-/* Function prototypes. */
 
 static bool cnmtGetContentMetaTypeAndTitleIdFromFileName(const char *cnmt_filename, size_t cnmt_filename_len, u8 *out_content_meta_type, u64 *out_title_id);
 
@@ -62,24 +56,20 @@ bool cnmtInitializeContext(ContentMetaContext *out, NcaContext *nca_ctx)
 
     bool success = false, invalid_ext_header_size = false, invalid_ext_data_size = false, dump_cnmt = false;
 
-    /* Free output context beforehand. */
     cnmtFreeContext(out);
 
-    /* Initialize Partition FS context. */
     if (!pfsInitializeContext(&(out->pfs_ctx), &(nca_ctx->fs_ctx[0])))
     {
         LOG_MSG_ERROR("Failed to initialize Partition FS context!");
         goto end;
     }
 
-    /* Get Partition FS entry count. Edge case, we should never trigger this. */
     if (!(pfs_entry_count = pfsGetEntryCount(&(out->pfs_ctx))))
     {
         LOG_MSG_ERROR("Partition FS has no file entries!");
         goto end;
     }
 
-    /* Look for the '.cnmt' file entry index. */
     for(i = 0; i < pfs_entry_count; i++)
     {
         if ((out->cnmt_filename = pfsGetEntryNameByIndex(&(out->pfs_ctx), i)) && (cnmt_filename_len = strlen(out->cnmt_filename)) >= CNMT_MINIMUM_FILENAME_LENGTH && \
@@ -94,24 +84,20 @@ bool cnmtInitializeContext(ContentMetaContext *out, NcaContext *nca_ctx)
 
     LOG_MSG_INFO("Found '.cnmt' entry \"%s\" in Meta NCA \"%s\".", out->cnmt_filename, nca_ctx->content_id_str);
 
-    /* Retrieve content meta type and title ID from the '.cnmt' filename. */
     if (!cnmtGetContentMetaTypeAndTitleIdFromFileName(out->cnmt_filename, cnmt_filename_len, &content_meta_type, &title_id)) goto end;
 
-    /* Get '.cnmt' file entry. */
     if (!(out->pfs_entry = pfsGetEntryByIndex(&(out->pfs_ctx), i)))
     {
         LOG_MSG_ERROR("Failed to get '.cnmt' entry from Partition FS!");
         goto end;
     }
 
-    /* Check raw CNMT size. */
     if (!out->pfs_entry->size)
     {
         LOG_DATA_ERROR(out->pfs_entry, sizeof(PartitionFileSystemEntry), "Invalid raw CNMT size! Partition FS entry dump:");
         goto end;
     }
 
-    /* Allocate memory for the raw CNMT data. */
     out->raw_data_size = out->pfs_entry->size;
     if (!(out->raw_data = malloc(out->raw_data_size)))
     {
@@ -119,7 +105,6 @@ bool cnmtInitializeContext(ContentMetaContext *out, NcaContext *nca_ctx)
         goto end;
     }
 
-    /* Read raw CNMT data into memory buffer. */
     if (!pfsReadEntryData(&(out->pfs_ctx), out->pfs_entry, out->raw_data, out->raw_data_size, 0))
     {
         LOG_MSG_ERROR("Failed to read raw CNMT data!");
@@ -128,10 +113,8 @@ bool cnmtInitializeContext(ContentMetaContext *out, NcaContext *nca_ctx)
 
     dump_cnmt = true;
 
-    /* Calculate SHA-256 checksum for the whole raw CNMT. */
     sha256CalculateHash(out->raw_data_hash, out->raw_data, out->raw_data_size);
 
-    /* Verify packaged header. */
     out->packaged_header = (ContentMetaPackagedContentMetaHeader*)out->raw_data;
     cur_offset += sizeof(ContentMetaPackagedContentMetaHeader);
 
@@ -166,7 +149,6 @@ bool cnmtInitializeContext(ContentMetaContext *out, NcaContext *nca_ctx)
         goto end;
     }
 
-    /* Save pointer to extended header. */
     if (out->packaged_header->extended_header_size)
     {
         out->extended_header = (out->raw_data + cur_offset);
@@ -219,42 +201,35 @@ bool cnmtInitializeContext(ContentMetaContext *out, NcaContext *nca_ctx)
         }
     }
 
-    /* Save pointer to packaged content infos. */
     if (out->packaged_header->content_count)
     {
         out->packaged_content_info = (NcmPackagedContentInfo*)(out->raw_data + cur_offset);
         cur_offset += (out->packaged_header->content_count * sizeof(NcmPackagedContentInfo));
     }
 
-    /* Save pointer to content meta infos. */
     if (out->packaged_header->content_meta_count)
     {
         out->content_meta_info = (NcmContentMetaInfo*)(out->raw_data + cur_offset);
         cur_offset += (out->packaged_header->content_meta_count * sizeof(NcmContentMetaInfo));
     }
 
-    /* Save pointer to the extended data block. */
     if (out->extended_data_size)
     {
         out->extended_data = (out->raw_data + cur_offset);
         cur_offset += out->extended_data_size;
     }
 
-    /* Save pointer to digest. */
     out->digest = (out->raw_data + cur_offset);
     cur_offset += CNMT_DIGEST_SIZE;
 
-    /* Safety check: verify raw CNMT size. */
     if (cur_offset != out->raw_data_size)
     {
         LOG_MSG_ERROR("Raw CNMT size mismatch! (0x%lX != 0x%lX).", cur_offset, out->raw_data_size);
         goto end;
     }
 
-    /* Update output context. */
     out->nca_ctx = nca_ctx;
 
-    /* Update content type context info in NCA context. */
     nca_ctx->content_type_ctx = out;
     nca_ctx->content_type_ctx_patch = false;
 
@@ -278,16 +253,13 @@ bool cnmtVerifyContentHash(ContentMetaContext *cnmt_ctx, NcaContext *nca_ctx, co
         return false;
     }
 
-    /* Return right away if we're dealing with a Meta NCA. */
     if (nca_ctx->content_type == NcmContentType_Meta) return true;
 
     NcmPackagedContentInfo *packaged_content_info = NULL;
     bool success = false;
 
-    /* Loop through all of our content info entries. */
     for(u16 i = 0; i < cnmt_ctx->packaged_header->content_count; i++)
     {
-        /* Check if we got a matching content ID. */
         packaged_content_info = &(cnmt_ctx->packaged_content_info[i]);
 
         if (!memcmp(&(packaged_content_info->info.content_id), &(nca_ctx->content_id), sizeof(NcmContentId))) break;
@@ -302,7 +274,6 @@ bool cnmtVerifyContentHash(ContentMetaContext *cnmt_ctx, NcaContext *nca_ctx, co
         goto end;
     }
 
-    /* Verify content hash. */
     success = (memcmp(packaged_content_info->hash, hash, SHA256_HASH_SIZE) == 0);
 #if LOG_LEVEL <= LOG_LEVEL_ERROR
     if (!success)
@@ -329,7 +300,6 @@ bool cnmtUpdateContentInfo(ContentMetaContext *cnmt_ctx, NcaContext *nca_ctx)
         return false;
     }
 
-    /* Return right away if we're dealing with a Meta NCA. */
     if (nca_ctx->content_type == NcmContentType_Meta) return true;
 
     bool success = false;
@@ -344,7 +314,6 @@ bool cnmtUpdateContentInfo(ContentMetaContext *cnmt_ctx, NcaContext *nca_ctx)
 
         if (content_size == nca_ctx->content_size && content_info->content_type == nca_ctx->content_type && content_info->id_offset == nca_ctx->id_offset)
         {
-            /* Jackpot. Copy content ID and hash to our raw CNMT. */
             memcpy(packaged_content_info->hash, nca_ctx->hash, sizeof(nca_ctx->hash));
             memcpy(&(content_info->content_id), &(nca_ctx->content_id), sizeof(NcmContentId));
             LOG_MSG_INFO("Updated CNMT content record #%u (title ID %016lX, size 0x%lX, type 0x%02X, ID offset 0x%02X).", i, cnmt_ctx->packaged_header->title_id, content_size, content_info->content_type, \
@@ -368,7 +337,6 @@ bool cnmtGenerateNcaPatch(ContentMetaContext *cnmt_ctx)
         return false;
     }
 
-    /* Check if we really need to generate this patch. */
     u8 cnmt_hash[SHA256_HASH_SIZE] = {0};
     sha256CalculateHash(cnmt_hash, cnmt_ctx->raw_data, cnmt_ctx->raw_data_size);
     if (!memcmp(cnmt_hash, cnmt_ctx->raw_data_hash, sizeof(cnmt_hash)))
@@ -377,14 +345,12 @@ bool cnmtGenerateNcaPatch(ContentMetaContext *cnmt_ctx)
         return true;
     }
 
-    /* Generate Partition FS entry patch. */
     if (!pfsGenerateEntryPatch(&(cnmt_ctx->pfs_ctx), cnmt_ctx->pfs_entry, cnmt_ctx->raw_data, cnmt_ctx->raw_data_size, 0, &(cnmt_ctx->nca_patch)))
     {
         LOG_MSG_ERROR("Failed to generate Partition FS entry patch!");
         return false;
     }
 
-    /* Update NCA content type context patch status. */
     cnmt_ctx->nca_ctx->content_type_ctx_patch = true;
 
     return true;
@@ -395,13 +361,10 @@ void cnmtWriteNcaPatch(ContentMetaContext *cnmt_ctx, void *buf, u64 buf_size, u6
     NcaContext *nca_ctx = NULL;
     NcaHierarchicalSha256Patch *nca_patch = (cnmt_ctx ? &(cnmt_ctx->nca_patch) : NULL);
 
-    /* Using cnmtIsValidContext() here would probably take up precious CPU cycles. */
     if (!nca_patch || nca_patch->written || !(nca_ctx = cnmt_ctx->nca_ctx) || nca_ctx->content_type != NcmContentType_Meta || !nca_ctx->content_type_ctx_patch) return;
 
-    /* Attempt to write Partition FS entry patch. */
     pfsWriteEntryPatchToMemoryBuffer(&(cnmt_ctx->pfs_ctx), nca_patch, buf, buf_size, buf_offset);
 
-    /* Check if we need to update the NCA content type context patch status. */
     if (nca_patch->written)
     {
         nca_ctx->content_type_ctx_patch = false;
@@ -424,7 +387,6 @@ bool cnmtGenerateAuthoringToolXml(ContentMetaContext *cnmt_ctx, NcaContext *nca_
     u8 count = 0, content_meta_type = cnmt_ctx->packaged_header->content_meta_type;
     bool success = false, invalid_nca = false;
 
-    /* Free AuthoringTool-like XML data if needed. */
     if (cnmt_ctx->authoring_tool_xml) free(cnmt_ctx->authoring_tool_xml);
     cnmt_ctx->authoring_tool_xml = NULL;
     cnmt_ctx->authoring_tool_xml_size = 0;
@@ -442,7 +404,6 @@ bool cnmtGenerateAuthoringToolXml(ContentMetaContext *cnmt_ctx, NcaContext *nca_
                           cnmt_ctx->packaged_header->version.application_version.release_ver, \
                           cnmt_ctx->packaged_header->version.application_version.private_ver)) goto end;
 
-    /* ContentMetaAttribute. */
     for(i = 0; i < ContentMetaAttribute_Count; i++)
     {
         if (!(cnmt_ctx->packaged_header->content_meta_attribute & (ContentMetaAttribute)BIT(i))) continue;
@@ -452,18 +413,14 @@ bool cnmtGenerateAuthoringToolXml(ContentMetaContext *cnmt_ctx, NcaContext *nca_
 
     if (!count && !CNMT_ADD_FMT_STR("  <ContentMetaAttribute />\n")) goto end;
 
-    /* RequiredDownloadSystemVersion. */
     if (!CNMT_ADD_FMT_STR("  <RequiredDownloadSystemVersion>%u</RequiredDownloadSystemVersion>\n", cnmt_ctx->packaged_header->required_download_system_version.value)) goto end;
 
-    /* Contents. */
     for(i = 0; i < nca_ctx_count; i++)
     {
         NcaContext *cur_nca_ctx = &(nca_ctx[i]);
 
-        /* Check if this NCA is really referenced by our CNMT. */
         if (cur_nca_ctx->content_type != NcmContentType_Meta)
         {
-            /* Non-Meta NCAs: check if their content IDs are part of the packaged content info entries from the CNMT. */
             for(j = 0; j < cnmt_ctx->packaged_header->content_count; j++)
             {
                 if (!memcmp(&(cnmt_ctx->packaged_content_info[j].info.content_id), &(cur_nca_ctx->content_id), sizeof(NcmContentId))) break;
@@ -471,7 +428,6 @@ bool cnmtGenerateAuthoringToolXml(ContentMetaContext *cnmt_ctx, NcaContext *nca_
 
             invalid_nca = (j >= cnmt_ctx->packaged_header->content_count);
         } else {
-            /* Meta NCAs: quick and dirty pointer comparison because why not. */
             invalid_nca = (cnmt_ctx->nca_ctx != cur_nca_ctx);
         }
 
@@ -499,7 +455,6 @@ bool cnmtGenerateAuthoringToolXml(ContentMetaContext *cnmt_ctx, NcaContext *nca_
 
     utilsGenerateHexString(digest_str, sizeof(digest_str), cnmt_ctx->digest, CNMT_DIGEST_SIZE, false);
 
-    /* ContentMeta, Digest, KeyGenerationMin, KeepGeneration and KeepGenerationSpecified. */
     if (!CNMT_ADD_FMT_STR("  <ContentMeta />\n" \
                           "  <Digest>%s</Digest>\n" \
                           "  <KeyGenerationMin>%u</KeyGenerationMin>\n" \
@@ -508,8 +463,6 @@ bool cnmtGenerateAuthoringToolXml(ContentMetaContext *cnmt_ctx, NcaContext *nca_
                           digest_str, \
                           cnmt_ctx->nca_ctx->key_generation)) goto end;
 
-    /* RequiredSystemVersion (Application, Patch) / RequiredApplicationVersion (AddOnContent, DataPatch). */
-    /* PatchId (Application) / ApplicationId (Patch, AddOnContent, DataPatch). */
     if (content_meta_type == NcmContentMetaType_Application || content_meta_type == NcmContentMetaType_Patch || content_meta_type == NcmContentMetaType_AddOnContent || \
         content_meta_type == NcmContentMetaType_DataPatch)
     {
@@ -525,23 +478,19 @@ bool cnmtGenerateAuthoringToolXml(ContentMetaContext *cnmt_ctx, NcaContext *nca_
                               required_title_type_str, required_title_id, required_title_type_str)) goto end;
     }
 
-    /* RequiredApplicationVersion (Application). */
     if (content_meta_type == NcmContentMetaType_Application && \
         !CNMT_ADD_FMT_STR("  <RequiredApplicationVersion>%u</RequiredApplicationVersion>\n", \
                           ((ContentMetaApplicationMetaExtendedHeader*)cnmt_ctx->extended_header)->required_application_version.value)) goto end;
 
-    /* DataPatchId (AddOnContent). */
     if (content_meta_type == NcmContentMetaType_AddOnContent && \
         cnmt_ctx->packaged_header->extended_header_size == (u16)sizeof(ContentMetaAddOnContentMetaExtendedHeader) && \
         !CNMT_ADD_FMT_STR("  <DataPatchId>0x%016lx</DataPatchId>\n", ((ContentMetaAddOnContentMetaExtendedHeader*)cnmt_ctx->extended_header)->data_patch_id)) goto end;
 
-    /* DataId (DataPatch). */
     if (content_meta_type == NcmContentMetaType_DataPatch && \
         !CNMT_ADD_FMT_STR("  <DataId>0x%016lx</DataId>\n", ((ContentMetaDataPatchMetaExtendedHeader*)cnmt_ctx->extended_header)->data_id)) goto end;
 
     if (!(success = CNMT_ADD_FMT_STR("</ContentMeta>"))) goto end;
 
-    /* Update CNMT context. */
     cnmt_ctx->authoring_tool_xml = xml_buf;
     cnmt_ctx->authoring_tool_xml_size = strlen(xml_buf);
 
@@ -578,7 +527,6 @@ static bool cnmtGetContentMetaTypeAndTitleIdFromFileName(const char *cnmt_filena
 
     for(i = NcmContentMetaType_SystemProgram; i <= NcmContentMetaType_DataPatch; i++)
     {
-        /* Dirty loop hack, but whatever. */
         if (i > NcmContentMetaType_BootImagePackageSafe && i < NcmContentMetaType_Application)
         {
             i = (NcmContentMetaType_Application - 1);

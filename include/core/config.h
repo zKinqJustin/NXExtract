@@ -33,20 +33,14 @@ extern "C" {
 typedef enum {
     ConfigOutputStorage_SdCard  = 0,
     ConfigOutputStorage_UsbHost = 1,
-    ConfigOutputStorage_Count   = 2     ///< Total values supported by this enum.
+    ConfigOutputStorage_Count   = 2
 } ConfigOutputStorage;
 
-/// Initializes the configuration interface.
 bool configInitialize(void);
 
-/// Closes the configuration interface.
 void configExit(void);
 
-/// Resets settings to their default values.
 void configResetSettings(void);
-
-/// Getters and setters for various data types.
-/// Path elements must be separated using forward slashes.
 
 bool configGetBoolean(const char *path);
 void configSetBoolean(const char *path, bool value);
@@ -58,4 +52,4 @@ void configSetInteger(const char *path, int value);
 }
 #endif
 
-#endif /* __CONFIG_H__ */
+#endif

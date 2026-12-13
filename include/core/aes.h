@@ -28,18 +28,10 @@
 extern "C" {
 #endif
 
-/// One-shot function to perform AES-128-ECB crypto.
-/// 'dst', 'src' and 'key' must all have a size of at least AES_BLOCK_SIZE bytes.
-/// 'dst' and 'src' can both point to the same address.
 void aes128EcbCrypt(void *dst, const void *src, const void *key, bool encrypt);
 
-/// Performs an AES-128-XTS crypto operation using the non-standard Nintendo XTS tweak.
-/// The Aes128XtsContext element should have been previously initialized with aes128XtsContextCreate(). 'encrypt' should match the value of 'is_encryptor' used with that call.
-/// 'dst' and 'src' can both point to the same address.
 size_t aes128XtsNintendoCrypt(Aes128XtsContext *ctx, void *dst, const void *src, size_t size, u64 sector, size_t sector_size, bool encrypt);
 
-/// Initializes an output AES partial counter using an initial CTR value and an offset.
-/// The sizes for 'out' and 'ctr' should be at least AES_BLOCK_SIZE and 8 bytes, respectively.
 NX_INLINE void aes128CtrInitializePartialCtr(u8 *out, const u8 *ctr, u64 offset)
 {
     if (!out || !ctr) return;
@@ -54,8 +46,6 @@ NX_INLINE void aes128CtrInitializePartialCtr(u8 *out, const u8 *ctr, u64 offset)
     }
 }
 
-/// Updates the provided AES partial counter using an offset.
-/// Size for 'out' should be at least AES_BLOCK_SIZE.
 NX_INLINE void aes128CtrUpdatePartialCtr(u8 *ctr, u64 offset)
 {
     if (!ctr) return;
@@ -69,8 +59,6 @@ NX_INLINE void aes128CtrUpdatePartialCtr(u8 *ctr, u64 offset)
     }
 }
 
-/// Updates the provided AES partial counter using an offset and a 32-bit CTR value.
-/// Size for 'out' should be at least AES_BLOCK_SIZE.
 NX_INLINE void aes128CtrUpdatePartialCtrEx(u8 *ctr, u32 ctr_val, u64 offset)
 {
     if (!ctr) return;
@@ -94,4 +82,4 @@ NX_INLINE void aes128CtrUpdatePartialCtrEx(u8 *ctr, u32 ctr_val, u64 offset)
 }
 #endif
 
-#endif /* __AES_H__ */
+#endif

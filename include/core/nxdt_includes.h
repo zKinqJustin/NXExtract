@@ -24,7 +24,6 @@
 #ifndef __NXDT_INCLUDES_H__
 #define __NXDT_INCLUDES_H__
 
-/* C headers. */
 #include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -51,35 +50,25 @@
 #define _Atomic(X) std::atomic< X >
 #endif
 
-/* libnx header. */
 #include <switch.h>
 
-/* Internet operations. */
 #include <arpa/inet.h>
 
-/* Zlib. */
 #include <zlib.h>
 
-/* Global defines. */
 #include "../defines.h"
 
-/* File/socket based logger. */
 #include "nxdt_log.h"
 
-/* Configuration handler. */
 #include "config.h"
 
-/* SHA3 checksum calculator. */
 #include "sha3.h"
 
-/* LZ4 (de)compression. */
-#define LZ4_STATIC_LINKING_ONLY /* Required by LZ4 to enable in-place decompression. */
+#define LZ4_STATIC_LINKING_ONLY
 #include "lz4.h"
 
-/* Zstandard decompression with BIC support. */
 #include "zbic.h"
 
-/* Horizon OS version structs. */
 #include "hos_version_structs.h"
 
-#endif /* __NXDT_INCLUDES_H__ */
+#endif

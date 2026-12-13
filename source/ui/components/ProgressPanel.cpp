@@ -1,10 +1,3 @@
-/*
- * ProgressPanel.cpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #include "ui/components/ProgressPanel.hpp"
 #include "storage/PathUtils.hpp"
 #include "ui/theme/Theme.hpp"
@@ -34,7 +27,6 @@ void ProgressPanel::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned 
     m_shimmerPhase += 0.02f;
     if (m_shimmerPhase > 1.0f) m_shimmerPhase -= 1.0f;
 
-    // Panel card
     nvgBeginPath(vg);
     nvgRoundedRect(vg, fx, fy, fw, fh, 14.0f);
     nvgFillColor(vg, a(Palette::cardBg()));
@@ -46,7 +38,6 @@ void ProgressPanel::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned 
     const float pad = 26.0f;
     const float innerW = fw - pad * 2.0f;
 
-    // Status pill color
     NVGcolor statusBg = Palette::accentSoftBg();
     NVGcolor statusFg = nvgRGB(165, 180, 252);
     if (m_snapshot.phase == dump::DumpPhase::Completed) {
@@ -60,7 +51,6 @@ void ProgressPanel::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned 
         statusFg = Palette::error();
     }
 
-    // Top row: Game name + content/area on left, status badge on right
     nvgFontFaceId(vg, fontRegular);
     nvgFontSize(vg, 22.0f);
     nvgFillColor(vg, a(Palette::textPrimary()));
@@ -68,7 +58,6 @@ void ProgressPanel::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned 
     std::string titleText = ellipsizeText(vg, m_snapshot.gameName, innerW - 280.0f);
     nvgText(vg, fx + pad, fy + pad + 12.0f, titleText.c_str(), nullptr);
 
-    // Status badge aligned right
     std::string statusLabel = !m_snapshot.statusText.empty()
         ? m_snapshot.statusText
         : std::string(dump::dumpPhaseLabel(m_snapshot.phase));
@@ -78,7 +67,6 @@ void ProgressPanel::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned 
     drawPillBadge(vg, fx + fw - pad - statusPillW, fy + pad, 28.0f,
                   statusLabel, a(statusBg), a(statusFg), fontRegular, 14.0f, 12.0f);
 
-    // Subtitle: Content type + Area (RomFS / ExeFS) + item counter
     std::string subLine = m_snapshot.currentContentLabel;
     if (!m_snapshot.currentAreaLabel.empty()) {
         if (!subLine.empty()) subLine += "  ·  ";
@@ -93,7 +81,6 @@ void ProgressPanel::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned 
     nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
     nvgText(vg, fx + pad, fy + pad + 44.0f, ellipsizeText(vg, subLine, innerW).c_str(), nullptr);
 
-    // Progress bar
     const float barY = fy + pad + 78.0f;
     const float barH = 18.0f;
     nvgBeginPath(vg);
@@ -133,7 +120,6 @@ void ProgressPanel::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned 
         nvgFill(vg);
     }
 
-    // Metrics row (4 columns)
     const float statsY = barY + 46.0f;
     const float colW = innerW / 4.0f;
 
@@ -181,7 +167,6 @@ void ProgressPanel::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned 
     drawStat(2, "GESCHWINDIGKEIT", speedBuf);
     drawStat(3, "ZEIT", timeStr);
 
-    // Current file path footer inside panel
     const float fileY = fy + fh - 30.0f;
     nvgBeginPath(vg);
     nvgRect(vg, fx + pad, fileY - 22.0f, innerW, 1.0f);
@@ -198,4 +183,4 @@ void ProgressPanel::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned 
     nvgText(vg, fx + pad, fileY, ellipsizeText(vg, fileLabel, innerW).c_str(), nullptr);
 }
 
-} // namespace nxextract::ui
+}

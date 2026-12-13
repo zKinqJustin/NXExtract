@@ -1,10 +1,3 @@
-/*
- * TitleInfo.cpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #include "titles/TitleInfo.hpp"
 #include "storage/PathUtils.hpp"
 
@@ -30,7 +23,7 @@ bool containsCaseInsensitive(std::string_view haystack, std::string_view needleL
     return hayLower.find(needleLower) != std::string::npos;
 }
 
-} // namespace
+}
 
 const char* storageOriginLabel(StorageOrigin origin) {
     switch (origin) {
@@ -135,4 +128,4 @@ bool gameFolderNameCollides(const std::vector<GameEntry>& games, uint64_t appId)
     return false;
 }
 
-} // namespace nxextract::titles
+}

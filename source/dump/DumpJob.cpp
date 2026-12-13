@@ -1,10 +1,3 @@
-/*
- * DumpJob.cpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #include "dump/DumpJob.hpp"
 #include "storage/PathUtils.hpp"
 
@@ -119,7 +112,6 @@ DumpPlan buildDumpPlan(const titles::GameEntry& game,
         plan.items.push_back(std::move(item));
     };
 
-    // Sort DLCs deterministically by Title ID before adding
     std::vector<const titles::DlcEntry*> sortedDlcs;
     sortedDlcs.reserve(game.dlcs.size());
     for (const auto& d : game.dlcs) {
@@ -173,21 +165,18 @@ DumpPlan buildDumpPlan(const titles::GameEntry& game,
             break;
         }
         case DumpMode::CompleteDump: {
-            // 1. Base Game
             if (game.base.available) {
                 addBaseTask();
             } else {
                 plan.preSkipped.push_back({titles::ContentKind::Base, "Base Game", "Nicht installiert"});
             }
 
-            // 2. Update
             if (game.update.available) {
                 addUpdateTask();
             } else {
                 plan.preSkipped.push_back({titles::ContentKind::Update, "Update", "Nicht installiert"});
             }
 
-            // 3. DLCs in stable Title-ID order
             if (!sortedDlcs.empty()) {
                 for (const auto* dlc : sortedDlcs) {
                     addDlcTask(*dlc);
@@ -275,4 +264,4 @@ DumpSummary aggregateDumpSummary(const DumpPlan& plan,
     return summary;
 }
 
-} // namespace nxextract::dump
+}

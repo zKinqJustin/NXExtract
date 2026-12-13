@@ -1,10 +1,3 @@
-/*
- * SettingsScreen.cpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #include "ui/screens/SettingsScreen.hpp"
 #include "app/AppSettings.hpp"
 #include "storage/PathUtils.hpp"
@@ -88,7 +81,6 @@ SettingsScreen::SettingsScreen(std::function<void()> onRefreshLibrary)
     });
     m_list->addView(refreshItem);
 
-    // Environment & system info
     m_list->addView(new brls::Header("SYSTEM & UMGEBUNG", false));
 
     u32 hosVer = hosversionGet();
@@ -115,7 +107,6 @@ SettingsScreen::SettingsScreen(std::function<void()> onRefreshLibrary)
     dirItem->setValue("/NXExtract/", false, false);
     m_list->addView(dirItem);
 
-    // Version & License info (GPL-3.0 Appropriate Legal Notices)
     m_list->addView(new brls::Header("INFO & LIZENZ (GPL-3.0)", false));
 
     auto* aboutItem = new brls::ListItem(
@@ -179,7 +170,6 @@ void SettingsScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned
 
     m_list->frame(ctx);
 
-    // Header
     nvgBeginPath(vg);
     nvgRect(vg, fx, fy, fw, static_cast<float>(kHeaderHeight));
     nvgFillColor(vg, a(Palette::headerBg()));
@@ -199,5 +189,4 @@ void SettingsScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned
     m_footer->frame(ctx);
 }
 
-} // namespace nxextract::ui
-
+}

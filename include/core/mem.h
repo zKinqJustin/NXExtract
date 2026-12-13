@@ -35,26 +35,20 @@ typedef enum : u8 {
     MemoryProgramSegmentType_RoData = BIT(1),
     MemoryProgramSegmentType_Data   = BIT(2),
     MemoryProgramSegmentType_All    = (MemoryProgramSegmentType_Data | MemoryProgramSegmentType_RoData | MemoryProgramSegmentType_Text),
-    MemoryProgramSegmentType_Limit  = (MemoryProgramSegmentType_All + 1)                                                                    ///< Placed here for convenience.
+    MemoryProgramSegmentType_Limit  = (MemoryProgramSegmentType_All + 1)
 } MemoryProgramSegmentType;
 
 typedef struct {
     u64 program_id;
-    MemoryProgramSegmentType mask;  ///< Used with memRetrieveProgramMemorySegment(). Ignored in memRetrieveFullProgramMemory().
+    MemoryProgramSegmentType mask;
     u8 *data;
     u64 data_size;
 } MemoryLocation;
 
-/// Retrieves memory segment (.text, .rodata, .data) data from a running program.
-/// These are memory pages with read permission (Perm_R) enabled, with type MemType_CodeStatic or MemType_CodeMutable and no MemoryAttribute flag set.
 bool memRetrieveProgramMemorySegment(MemoryLocation *location);
 
-/// Retrieves full memory data from a running program.
-/// These are any type of memory pages with read permission (Perm_R) enabled and no MemoryAttribute flag set.
-/// MemType_Unmapped, MemType_Io, MemType_ThreadLocal and MemType_Reserved memory pages are excluded if FS program memory is being retrieved, in order to avoid hangs.
 bool memRetrieveFullProgramMemory(MemoryLocation *location);
 
-/// Frees a populated MemoryLocation element.
 NX_INLINE void memFreeMemoryLocation(MemoryLocation *location)
 {
     if (!location) return;
@@ -67,4 +61,4 @@ NX_INLINE void memFreeMemoryLocation(MemoryLocation *location)
 }
 #endif
 
-#endif /* __MEM_H__ */
+#endif

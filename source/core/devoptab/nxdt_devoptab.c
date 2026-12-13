@@ -24,26 +24,20 @@
 
 #define DEVOPTAB_DEVICE_COUNT   8
 
-/* Type definitions. */
-
 typedef enum : u8 {
     DevoptabDeviceType_PartitionFileSystem = 0,
     DevoptabDeviceType_HashFileSystem      = 1,
     DevoptabDeviceType_RomFileSystem       = 2,
     DevoptabDeviceType_FatFs               = 3,
-    DevoptabDeviceType_Count               = 4  ///< Total values supported by this enum.
+    DevoptabDeviceType_Count               = 4
 } DevoptabDeviceType;
 
 typedef const devoptab_t* (*DevoptabProviderFunction)(void);
-
-/* External function prototypes. */
 
 const devoptab_t *pfsdev_get_devoptab();
 const devoptab_t *hfsdev_get_devoptab();
 const devoptab_t *romfsdev_get_devoptab();
 const devoptab_t *fatdev_get_devoptab();
-
-/* Global variables. */
 
 static Mutex g_devoptabMutex = 0;
 static DevoptabDeviceContext g_devoptabDevices[DEVOPTAB_DEVICE_COUNT] = {0};
@@ -54,8 +48,6 @@ static const DevoptabProviderFunction g_devoptabProviders[DevoptabDeviceType_Cou
     [DevoptabDeviceType_RomFileSystem]       = romfsdev_get_devoptab,
     [DevoptabDeviceType_FatFs]               = fatdev_get_devoptab
 };
-
-/* Function prototypes. */
 
 static bool devoptabMountDevice(void *fs_ctx, const char *name, DevoptabDeviceType type);
 static DevoptabDeviceContext *devoptabFindDevice(const char *name);
@@ -131,11 +123,9 @@ void devoptabUnmountDevice(const char *name)
 
     SCOPED_LOCK(&g_devoptabMutex)
     {
-        /* Get device entry. */
         DevoptabDeviceContext *dev_ctx = devoptabFindDevice(name);
         if (dev_ctx)
         {
-            /* Reset device. */
             devoptabResetDevice(dev_ctx);
         } else {
             LOG_MSG_ERROR("Unable to find devoptab device \"%s\".", name);
@@ -147,7 +137,6 @@ void devoptabUnmountAllDevices(void)
 {
     SCOPED_LOCK(&g_devoptabMutex)
     {
-        /* Loop through all of our device entries and reset them all. */
         for(u32 i = 0; i < DEVOPTAB_DEVICE_COUNT; i++) devoptabResetDevice(&(g_devoptabDevices[i]));
     }
 }
@@ -178,21 +167,18 @@ static bool devoptabMountDevice(void *fs_ctx, const char *name, DevoptabDeviceTy
     const devoptab_t *device = NULL;
     bool ret = false;
 
-    /* Retrieve a pointer to the first unused device entry. */
     if (!(dev_ctx = devoptabFindDevice(NULL)))
     {
         LOG_MSG_ERROR("Unable to find an empty device slot for \"%s\" (type 0x%02X).", name, type);
         return false;
     }
 
-    /* Retrieve a pointer to the appropriate devoptab interface for this filesystem type. */
     if (!(device = g_devoptabProviders[type]()))
     {
         LOG_MSG_ERROR("Unable to retrieve a devoptab interface for \"%s\" (type %u).", name, type);
         return false;
     }
 
-    /* Populate device entry. */
     snprintf(dev_ctx->name, MAX_ELEMENTS(dev_ctx->name), "%s", name);
 
     dev_ctx->mount_time = time(NULL);
@@ -203,7 +189,6 @@ static bool devoptabMountDevice(void *fs_ctx, const char *name, DevoptabDeviceTy
 
     dev_ctx->fs_ctx = fs_ctx;
 
-    /* Add devoptab device. */
     int res = AddDevice(&(dev_ctx->device));
     if (res < 0)
     {
@@ -213,7 +198,6 @@ static bool devoptabMountDevice(void *fs_ctx, const char *name, DevoptabDeviceTy
 
     LOG_MSG_DEBUG("Successfully mounted device \"%s:\".", dev_ctx->name);
 
-    /* Update flags. */
     ret = dev_ctx->initialized = true;
 
 end:
@@ -232,12 +216,10 @@ static DevoptabDeviceContext *devoptabFindDevice(const char *name)
 
         if (!name)
         {
-            /* Find an unused entry. */
             if (!dev_ctx->initialized) break;
         } else
         if (dev_ctx->initialized)
         {
-            /* Find an entry with a matching mount name. */
             if (!strncmp(dev_ctx->name, name, sizeof(dev_ctx->name))) break;
         }
 

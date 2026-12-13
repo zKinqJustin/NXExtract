@@ -33,9 +33,8 @@
 extern "C" {
 #endif
 
-#define DEVOPTAB_MOUNT_NAME_LENGTH      32  // Including NULL terminator.
+#define DEVOPTAB_MOUNT_NAME_LENGTH      32
 
-// Using errno automatically takes care of updating r->_errno as well.
 #define DEVOPTAB_INIT_ERROR_STATE       int _errno = 0; \
                                         errno = 0
 #define DEVOPTAB_SET_ERROR(x)           _errno = errno = (x)
@@ -75,36 +74,29 @@ do { \
 #define DEVOPTAB_DEINIT_VARS            devoptabControlMutex(false)
 
 typedef struct {
-    bool initialized;                       ///< Device initialization flag.
-    char name[DEVOPTAB_MOUNT_NAME_LENGTH];  ///< Mount name string, without a trailing colon (:).
-    time_t mount_time;                      ///< Mount time.
-    devoptab_t device;                      ///< Devoptab virtual device interface. Provides a way to use libcstd I/O calls on the mounted filesystem.
-    void *fs_ctx;                           ///< Pointer to actual type-specific filesystem context (PartitionFileSystemContext, HashFileSystemContext, RomFileSystemContext, FATFS).
+    bool initialized;
+    char name[DEVOPTAB_MOUNT_NAME_LENGTH];
+    time_t mount_time;
+    devoptab_t device;
+    void *fs_ctx;
 } DevoptabDeviceContext;
 
-/// Mounts a virtual Partition FS device using the provided Partition FS context and a mount name.
 bool devoptabMountPartitionFileSystemDevice(PartitionFileSystemContext *pfs_ctx, const char *name);
 
-/// Mounts a virtual Hash FS device using the provided Hash FS context and a mount name.
 bool devoptabMountHashFileSystemDevice(HashFileSystemContext *hfs_ctx, const char *name);
 
-/// Mounts a virtual RomFS device using the provided RomFS context and a mount name.
 bool devoptabMountRomFileSystemDevice(RomFileSystemContext *romfs_ctx, const char *name);
 
-/// Mounts a virtual FatFs device using the provided FATFS object and a mount name.
 bool devoptabMountFatFsDevice(FATFS *fatfs, const char *name);
 
-/// Unmounts a previously mounted virtual device.
 void devoptabUnmountDevice(const char *name);
 
-/// Unmounts all previously mounted virtual devices.
 void devoptabUnmountAllDevices(void);
 
-/// (Un)locks the devoptab mutex. Used by filesystem-specific devoptab interfaces.
 void devoptabControlMutex(bool lock);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* __NXDT_DEVOPTAB_H__ */
+#endif

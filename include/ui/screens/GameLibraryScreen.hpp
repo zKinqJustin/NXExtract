@@ -1,10 +1,3 @@
-/*
- * GameLibraryScreen.hpp
- *
- * Copyright (c) 2026, zKinqJustin.
- * Licensed under GPL-3.0 (see LICENSE).
- */
-
 #pragma once
 
 #include "titles/TitleInfo.hpp"
@@ -20,7 +13,6 @@
 
 namespace nxextract::ui {
 
-/// 4-column responsive game card grid with full 2D D-Pad/Stick focus navigation.
 class GameGridView : public brls::View {
   public:
     static constexpr int kColumns = 4;
@@ -47,8 +39,6 @@ class GameGridView : public brls::View {
     std::vector<GameCard*> m_cards;
 };
 
-/// Direct startup screen displaying all installed Nintendo Switch user titles
-/// as modern interactive game cards with search, sort, refresh, and settings access.
 class GameLibraryScreen : public brls::View {
   public:
     static constexpr unsigned kHeaderHeight = 76;
@@ -87,7 +77,6 @@ class GameLibraryScreen : public brls::View {
     std::string m_searchQuery;
     titles::LibrarySortMode m_sortMode = titles::LibrarySortMode::NameAsc;
 
-    // Async scan state
     Thread m_scanThread{};
     bool m_scanThreadCreated = false;
     std::atomic<bool> m_scanning{false};
@@ -101,4 +90,4 @@ class GameLibraryScreen : public brls::View {
     float m_spinnerAngle = 0.0f;
 };
 
-} // namespace nxextract::ui
+}

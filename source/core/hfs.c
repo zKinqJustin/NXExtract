@@ -40,7 +40,6 @@ bool hfsReadPartitionData(HashFileSystemContext *ctx, void *out, u64 read_size, 
         return false;
     }
 
-    /* Read partition data. */
     if (!gamecardReadStorage(out, read_size, ctx->offset + offset))
     {
         LOG_MSG_ERROR("Failed to read Hash FS partition data!");
@@ -58,7 +57,6 @@ bool hfsReadEntryData(HashFileSystemContext *ctx, const HashFileSystemEntry *fs_
         return false;
     }
 
-    /* Read entry data. */
     if (!hfsReadPartitionData(ctx, out, read_size, ctx->header_size + fs_entry->offset + offset))
     {
         LOG_MSG_ERROR("Failed to read Partition FS entry data!");

@@ -47,20 +47,18 @@ typedef enum : u32 {
     CertPubKeyType_Rsa4096 = 0,
     CertPubKeyType_Rsa2048 = 1,
     CertPubKeyType_Ecc480  = 2,
-    CertPubKeyType_Count   = 3  ///< Total values supported by this enum.
+    CertPubKeyType_Count   = 3
 } CertPubKeyType;
 
-/// Placed after the certificate signature block.
 typedef struct {
     char issuer[0x40];
-    CertPubKeyType pub_key_type;    ///< Always stored using big endian byte order.
+    CertPubKeyType pub_key_type;
     char name[0x40];
-    u32 date;                       ///< Stored using big endian byte order.
+    u32 date;
 } CertCommonBlock;
 
 NXDT_ASSERT(CertCommonBlock, 0x88);
 
-/// RSA-4096 public key block. Placed after the certificate common block.
 typedef struct {
     u8 public_key[0x200];
     u8 public_exponent[CERT_RSA_PUB_EXP_SIZE];
@@ -69,7 +67,6 @@ typedef struct {
 
 NXDT_ASSERT(CertPublicKeyBlockRsa4096, 0x238);
 
-/// RSA-2048 public key block. Placed after the certificate common block.
 typedef struct {
     u8 public_key[0x100];
     u8 public_exponent[CERT_RSA_PUB_EXP_SIZE];
@@ -78,7 +75,6 @@ typedef struct {
 
 NXDT_ASSERT(CertPublicKeyBlockRsa2048, 0x138);
 
-/// ECC public key block. Placed after the certificate common block.
 typedef struct {
     u8 public_key[0x3C];
     u8 padding[0x3C];
@@ -86,29 +82,22 @@ typedef struct {
 
 NXDT_ASSERT(CertPublicKeyBlockEcc480, 0x78);
 
-/// All certificates generated below use a big endian sig_type field.
+GENERATE_CERT_STRUCT(Rsa4096, Rsa4096, 0x500);
+GENERATE_CERT_STRUCT(Rsa4096, Rsa2048, 0x400);
+GENERATE_CERT_STRUCT(Rsa4096, Ecc480, 0x340);
 
-/// Certificates with RSA-4096 signatures.
-GENERATE_CERT_STRUCT(Rsa4096, Rsa4096, 0x500);  /// pub_key_type field must be CertPubKeyType_Rsa4096.
-GENERATE_CERT_STRUCT(Rsa4096, Rsa2048, 0x400);  /// pub_key_type field must be CertPubKeyType_Rsa2048.
-GENERATE_CERT_STRUCT(Rsa4096, Ecc480, 0x340);   /// pub_key_type field must be CertPubKeyType_Ecc480.
+GENERATE_CERT_STRUCT(Rsa2048, Rsa4096, 0x400);
+GENERATE_CERT_STRUCT(Rsa2048, Rsa2048, 0x300);
+GENERATE_CERT_STRUCT(Rsa2048, Ecc480, 0x240);
 
-/// Certificates with RSA-2048 signatures.
-GENERATE_CERT_STRUCT(Rsa2048, Rsa4096, 0x400);  /// pub_key_type field must be CertPubKeyType_Rsa4096.
-GENERATE_CERT_STRUCT(Rsa2048, Rsa2048, 0x300);  /// pub_key_type field must be CertPubKeyType_Rsa2048.
-GENERATE_CERT_STRUCT(Rsa2048, Ecc480, 0x240);   /// pub_key_type field must be CertPubKeyType_Ecc480.
+GENERATE_CERT_STRUCT(Ecc480, Rsa4096, 0x340);
+GENERATE_CERT_STRUCT(Ecc480, Rsa2048, 0x240);
+GENERATE_CERT_STRUCT(Ecc480, Ecc480, 0x180);
 
-/// Certificates with ECC signatures.
-GENERATE_CERT_STRUCT(Ecc480, Rsa4096, 0x340);   /// pub_key_type field must be CertPubKeyType_Rsa4096.
-GENERATE_CERT_STRUCT(Ecc480, Rsa2048, 0x240);   /// pub_key_type field must be CertPubKeyType_Rsa2048.
-GENERATE_CERT_STRUCT(Ecc480, Ecc480, 0x180);    /// pub_key_type field must be CertPubKeyType_Ecc480.
+GENERATE_CERT_STRUCT(Hmac160, Rsa4096, 0x300);
+GENERATE_CERT_STRUCT(Hmac160, Rsa2048, 0x200);
+GENERATE_CERT_STRUCT(Hmac160, Ecc480, 0x140);
 
-/// Certificates with HMAC signatures.
-GENERATE_CERT_STRUCT(Hmac160, Rsa4096, 0x300);  /// pub_key_type field must be CertPubKeyType_Rsa4096.
-GENERATE_CERT_STRUCT(Hmac160, Rsa2048, 0x200);  /// pub_key_type field must be CertPubKeyType_Rsa2048.
-GENERATE_CERT_STRUCT(Hmac160, Ecc480, 0x140);   /// pub_key_type field must be CertPubKeyType_Ecc480.
-
-/// Certificate type.
 typedef enum : u8 {
     CertType_None                     = 0,
     CertType_SigRsa4096_PubKeyRsa4096 = 1,
@@ -123,40 +112,28 @@ typedef enum : u8 {
     CertType_SigHmac160_PubKeyRsa4096 = 10,
     CertType_SigHmac160_PubKeyRsa2048 = 11,
     CertType_SigHmac160_PubKeyEcc480  = 12,
-    CertType_Count                    = 13  ///< Total values supported by this enum.
+    CertType_Count                    = 13
 } CertType;
 
-/// Used to store certificate type, size and raw data.
 typedef struct {
     CertType type;
-    u64 size;                       ///< Raw certificate size.
-    u8 data[SIGNED_CERT_MAX_SIZE];  ///< Raw certificate data.
+    u64 size;
+    u8 data[SIGNED_CERT_MAX_SIZE];
 } Certificate;
 
-/// Used to store multiple certificates.
 typedef struct {
-    u32 count;          ///< Number of certificates in this chain.
-    u64 size;           ///< Raw certificate chain size (when concatenated).
-    Certificate *certs; ///< Certificate array.
+    u32 count;
+    u64 size;
+    Certificate *certs;
 } CertificateChain;
 
-/// Retrieves a certificate by its name (e.g. "CA00000003", "XS00000020", etc.).
 bool certRetrieveCertificateByName(Certificate *dst, const char *name);
 
-/// Retrieves a certificate chain by a full signature issuer string (e.g. "Root-CA00000003-XS00000020").
 bool certRetrieveCertificateChainBySignatureIssuer(CertificateChain *dst, const char *issuer);
 
-/// Returns a pointer to a dynamically allocated buffer that holds the concatenated raw contents from the certificate chain matching the input signature issuer.
-/// The returned buffer must be freed by the user.
-/// Returns NULL if an error occurs.
 u8 *certGenerateRawCertificateChainBySignatureIssuer(const char *issuer, u64 *out_size);
 
-/// Returns a pointer to a dynamically allocated buffer that holds the concatenated raw contents from the certificate chain matching the input rights ID in the inserted gamecard.
-/// The returned buffer must be freed by the user.
-/// Returns NULL if an error occurs.
 u8 *certRetrieveRawCertificateChainFromGameCardByRightsId(const FsRightsId *id, u64 *out_size);
-
-/// General purpose helper inline functions.
 
 NX_INLINE bool certIsValidPublicKeyType(CertPubKeyType type)
 {
@@ -181,8 +158,6 @@ NX_INLINE CertPubKeyType certGetPublicKeyTypeFromCommonBlock(CertCommonBlock *ce
 {
     return (cert_common_block ? __builtin_bswap32(cert_common_block->pub_key_type) : CertPubKeyType_Count);
 }
-
-/// Helper inline functions for signed certificate blobs.
 
 NX_INLINE CertCommonBlock *certGetCommonBlockFromSignedCertBlob(void *buf)
 {
@@ -219,7 +194,7 @@ NX_INLINE u8 *certGetPublicExponentFromSignedCertBlob(void *buf)
 {
     CertPubKeyType pub_key_type = certGetPublicKeyTypeFromSignedCertBlob(buf);
     u8 *public_key = certGetPublicKeyFromSignedCertBlob(buf);
-    return (pub_key_type < CertPubKeyType_Ecc480 ? (public_key + certGetPublicKeySizeByType(pub_key_type)) : NULL); // Only allow RSA public key types.
+    return (pub_key_type < CertPubKeyType_Ecc480 ? (public_key + certGetPublicKeySizeByType(pub_key_type)) : NULL);
 }
 
 NX_INLINE u64 certGetSignedCertBlobSize(void *buf)
@@ -231,8 +206,6 @@ NX_INLINE u64 certGetSignedCertBlobHashAreaSize(void *buf)
 {
     return (certIsValidSignedCertBlob(buf) ? (sizeof(CertCommonBlock) + certGetPublicKeyBlockSizeFromSignedCertBlob(buf)) : 0);
 }
-
-/// Helper inline functions for Certificate elements.
 
 NX_INLINE bool certIsValidCertificate(Certificate *cert)
 {
@@ -275,8 +248,6 @@ NX_INLINE u64 certGetHashAreaSizeFromCertificate(Certificate *cert)
     return (certIsValidCertificate(cert) ? certGetSignedCertBlobHashAreaSize(cert->data) : 0);
 }
 
-/// Helper inline functions for CertificateChain elements.
-
 NX_INLINE void certFreeCertificateChain(CertificateChain *chain)
 {
     if (!chain) return;
@@ -288,4 +259,4 @@ NX_INLINE void certFreeCertificateChain(CertificateChain *chain)
 }
 #endif
 
-#endif /* __CERT_H__ */
+#endif
