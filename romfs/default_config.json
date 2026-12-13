@@ -1,0 +1,8 @@
+{
+    "default_romfs": true,
+    "default_exefs": true,
+    "confirm_dialogs": true,
+    "ui_animations": true,
+    "overclock": true,
+    "sort_mode": 0
+}

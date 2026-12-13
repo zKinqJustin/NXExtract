@@ -1,0 +1,21 @@
+# Build artifacts
+build/
+dist/
+*.nro
+*.nacp
+*.elf
+*.map
+*.o
+*.d
+*.a
+
+# Host test build
+tests/build/
+
+# IDE / OS files
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Temporary staging
+_upstream_nxdumptool/

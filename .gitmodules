@@ -1,0 +1,6 @@
+[submodule "libs/borealis"]
+	path = libs/borealis
+	url = https://github.com/DarkMatterCore/borealis.git
+[submodule "libs/libnxtc"]
+	path = libs/libnxtc
+	url = https://github.com/DarkMatterCore/libnxtc.git
