@@ -1,5 +1,7 @@
 #pragma once
 
+#include "dump/RingSpanAllocator.hpp"
+
 #include <core/nxdt_utils.h>
 
 #include <atomic>
@@ -81,10 +83,7 @@ class AsyncSdWriter {
     size_t m_ringCapacity = 0;
     size_t m_maxChunkSize = 0;
 
-    size_t m_writePos = 0;
-    size_t m_readPos = 0;
-    size_t m_ringEnd = 0;
-    size_t m_usedBytes = 0;
+    RingSpanAllocator m_allocator;
 
     Thread m_thread{};
     bool m_threadCreated = false;

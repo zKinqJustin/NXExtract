@@ -70,10 +70,7 @@ bool AsyncSdWriter::start(std::string* outError) {
         }
     }
 
-    m_writePos = 0;
-    m_readPos = 0;
-    m_ringEnd = m_ringCapacity;
-    m_usedBytes = 0;
+    m_allocator.reset(m_ringCapacity);
     m_queue.clear();
     m_finishRequested = false;
     m_abortRequested.store(false);
@@ -91,65 +88,12 @@ bool AsyncSdWriter::start(std::string* outError) {
 }
 
 bool AsyncSdWriter::tryReserveLocked(size_t allocSize, size_t* outOffset) {
-    if (allocSize == 0 || allocSize > m_ringCapacity) return false;
-
-    if (m_usedBytes == 0) {
-        m_writePos = 0;
-        m_readPos = 0;
-        m_ringEnd = m_ringCapacity;
-        *outOffset = 0;
-        m_writePos = allocSize;
-        m_usedBytes = allocSize;
-        return true;
-    }
-
-    if (m_writePos >= m_readPos) {
-        if (m_ringCapacity - m_writePos >= allocSize) {
-            *outOffset = m_writePos;
-            m_writePos += allocSize;
-            m_usedBytes += allocSize;
-            return true;
-        }
-        if (m_readPos >= allocSize) {
-            m_ringEnd = m_writePos;
-            *outOffset = 0;
-            m_writePos = allocSize;
-            m_usedBytes += allocSize;
-            return true;
-        }
-        return false;
-    }
-
-    if (m_readPos - m_writePos >= allocSize) {
-        *outOffset = m_writePos;
-        m_writePos += allocSize;
-        m_usedBytes += allocSize;
-        return true;
-    }
-
-    return false;
+    return m_allocator.tryReserve(allocSize, outOffset);
 }
 
 void AsyncSdWriter::releaseLocked(size_t offset, size_t allocSize) {
     if (allocSize == 0) return;
-
-    if (offset == 0 && m_readPos != 0) {
-        m_readPos = 0;
-        m_ringEnd = m_ringCapacity;
-    }
-
-    m_readPos = offset + allocSize;
-    m_usedBytes = (m_usedBytes >= allocSize) ? (m_usedBytes - allocSize) : 0;
-
-    if (m_usedBytes == 0) {
-        m_readPos = 0;
-        m_writePos = 0;
-        m_ringEnd = m_ringCapacity;
-    } else if (m_readPos >= m_ringEnd) {
-        m_readPos = 0;
-        m_ringEnd = m_ringCapacity;
-    }
-
+    m_allocator.release(offset, allocSize);
     condvarWakeOne(&m_spaceCv);
 }
 
@@ -275,10 +219,7 @@ void AsyncSdWriter::abort() {
 
     mutexLock(&m_mutex);
     m_queue.clear();
-    m_writePos = 0;
-    m_readPos = 0;
-    m_ringEnd = m_ringCapacity;
-    m_usedBytes = 0;
+    m_allocator.reset(m_ringCapacity);
     mutexUnlock(&m_mutex);
 }
 

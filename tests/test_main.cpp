@@ -1,15 +1,19 @@
 #include "dump/DumpJob.hpp"
+#include "dump/RingSpanAllocator.hpp"
 #include "storage/MetadataWriter.hpp"
 #include "storage/PathUtils.hpp"
 #include "titles/TitleInfo.hpp"
 
 #include <cstdio>
+#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <random>
 #include <set>
 #include <sstream>
 #include <string>
+#include <utility>
 
 using namespace nxextract::storage;
 using namespace nxextract::titles;
@@ -284,6 +288,92 @@ void testLibraryFilterAndSort() {
     CHECK(searchTid.size() == 1 && games[searchTid[0]].name == "Zelda");
 }
 
+void testRingSpanAllocator() {
+    constexpr size_t kCap = 0x4000000;
+    constexpr size_t kChunk = 0x800000;
+
+    RingSpanAllocator alloc;
+    alloc.reset(kCap);
+
+    std::deque<std::pair<size_t, size_t>> live;
+    for (int i = 0; i < 8; ++i) {
+        size_t off = 0;
+        CHECK(alloc.tryReserve(kChunk, &off));
+        CHECK(off == static_cast<size_t>(i) * kChunk);
+        live.push_back({off, kChunk});
+    }
+
+    size_t blockedOff = 0;
+    CHECK(!alloc.tryReserve(kChunk, &blockedOff));
+
+    alloc.release(live.front().first, live.front().second);
+    live.pop_front();
+
+    size_t wrapOff = 0;
+    CHECK(alloc.tryReserve(kChunk, &wrapOff));
+    CHECK(wrapOff == 0);
+    live.push_back({wrapOff, kChunk});
+
+    CHECK(!alloc.tryReserve(kChunk, &blockedOff));
+    CHECK(!alloc.tryReserve(0x1000, &blockedOff));
+
+    while (!live.empty()) {
+        alloc.release(live.front().first, live.front().second);
+        live.pop_front();
+    }
+    CHECK(alloc.usedBytes() == 0);
+
+    std::mt19937 rng(0x5EED1234U);
+    alloc.reset(kCap);
+    size_t trackedBytes = 0;
+    bool anyOverlap = false;
+    bool anyOutOfBounds = false;
+    bool anyMisaligned = false;
+
+    for (int step = 0; step < 50000; ++step) {
+        bool doReserve = live.empty() || ((rng() % 100) < 60);
+        if (doReserve) {
+            size_t pages = (rng() % 8 == 0) ? (kChunk / 0x1000) : (1 + (rng() % 512));
+            size_t req = pages * 0x1000;
+            size_t off = 0;
+            if (alloc.tryReserve(req, &off)) {
+                if ((off % 0x1000) != 0) anyMisaligned = true;
+                if (off + req > kCap) anyOutOfBounds = true;
+                for (const auto& s : live) {
+                    if (off < s.first + s.second && s.first < off + req) {
+                        anyOverlap = true;
+                        break;
+                    }
+                }
+                live.push_back({off, req});
+                trackedBytes += req;
+            } else if (!live.empty()) {
+                alloc.release(live.front().first, live.front().second);
+                trackedBytes -= live.front().second;
+                live.pop_front();
+            }
+        } else {
+            alloc.release(live.front().first, live.front().second);
+            trackedBytes -= live.front().second;
+            live.pop_front();
+        }
+        if (alloc.usedBytes() != trackedBytes) {
+            CHECK(alloc.usedBytes() == trackedBytes);
+            break;
+        }
+    }
+
+    CHECK(!anyOverlap);
+    CHECK(!anyOutOfBounds);
+    CHECK(!anyMisaligned);
+
+    while (!live.empty()) {
+        alloc.release(live.front().first, live.front().second);
+        live.pop_front();
+    }
+    CHECK(alloc.usedBytes() == 0);
+}
+
 }
 
 int main() {
@@ -293,6 +383,7 @@ int main() {
     testDumpJobPlanningAndSeparation();
     testResultAggregationAndCancelStates();
     testLibraryFilterAndSort();
+    testRingSpanAllocator();
 
     std::cout << "NXExtract Host Unit Tests: " << g_passed << " passed, " << g_failed << " failed.\n";
     return g_failed == 0 ? 0 : 1;
