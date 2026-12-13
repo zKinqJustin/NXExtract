@@ -9,6 +9,8 @@
 #include "storage/PathUtils.hpp"
 #include "ui/theme/Theme.hpp"
 
+#include <cstddef>
+
 namespace nxextract::ui {
 
 DumpResultScreen::DumpResultScreen(dump::DumpSummary summary) : m_summary(std::move(summary)) {
@@ -72,16 +74,29 @@ DumpResultScreen::~DumpResultScreen() {
 }
 
 void DumpResultScreen::returnToLibrary() {
-    // Pop back to the root GameLibraryScreen cleanly
-    auto& stack = brls::Application::getViewStack();
-    if (stack.size() > 2) {
-        brls::Application::popView(brls::ViewAnimation::FADE, []() {
-            auto& s = brls::Application::getViewStack();
-            if (s.size() > 1) {
-                brls::Application::popView(brls::ViewAnimation::FADE);
-            }
-        });
-    } else if (stack.size() > 1) {
+    if (m_returning) return;
+    m_returning = true;
+
+    // Remove any hidden intermediate screens (GameDetailsScreen, DlcSelectionScreen, DumpProgressScreen)
+    // directly beneath us so a single balanced popView() fades smoothly back to GameLibraryScreen.
+    auto& viewStack = brls::Application::getViewStack();
+    auto& focusStack = brls::Application::getFocusStack();
+
+    while (viewStack.size() > 2 && viewStack.back() == this) {
+        size_t idx = viewStack.size() - 2;
+        brls::View* hiddenView = viewStack[idx];
+        viewStack.erase(viewStack.begin() + static_cast<std::ptrdiff_t>(idx));
+        if (hiddenView) {
+            hiddenView->willDisappear(true);
+            delete hiddenView;
+        }
+    }
+
+    while (focusStack.size() > 1) {
+        focusStack.pop_back();
+    }
+
+    if (viewStack.size() > 1) {
         brls::Application::popView(brls::ViewAnimation::FADE);
     }
 }

@@ -58,14 +58,22 @@ void DumpProgressScreen::promptCancel() {
         "Temporäre Dateien dieses Vorgangs werden bereinigt.\n"
         "Bereits abgeschlossene Dumps bleiben unverändert erhalten.");
     dlg->addButton("Weiterlaufen lassen", [this, dlg](brls::View*) {
-        m_cancelDialogOpen = false;
-        dlg->close();
+        dlg->close([this]() {
+            m_cancelDialogOpen = false;
+        });
     });
     dlg->addButton("Ja, abbrechen", [this, dlg](brls::View*) {
-        m_cancelDialogOpen = false;
         if (m_manager) m_manager->requestCancel();
-        dlg->close();
         brls::Application::notify("Dump wird kontrolliert abgebrochen...");
+        dlg->close([this]() {
+            m_cancelDialogOpen = false;
+        });
+    });
+    dlg->registerAction("Zurück", brls::Key::B, [this, dlg]() {
+        dlg->close([this]() {
+            m_cancelDialogOpen = false;
+        });
+        return true;
     });
     dlg->open();
 }
@@ -75,7 +83,10 @@ void DumpProgressScreen::transitionToResults() {
     m_transitioned = true;
     m_manager->join();
     dump::DumpSummary summary = m_manager->getSummary();
-    brls::Application::swapView(new DumpResultScreen(std::move(summary)), brls::ViewAnimation::FADE);
+    // Push DumpResultScreen cleanly instead of swapView() to preserve Borealis
+    // focusStack and blockInputsTokens balance; DumpResultScreen::returnToLibrary()
+    // cleans up intermediate hidden screens in one smooth fade back to GameLibraryScreen.
+    brls::Application::pushView(new DumpResultScreen(std::move(summary)), brls::ViewAnimation::FADE);
 }
 
 void DumpProgressScreen::layout(NVGcontext* vg, brls::Style* style, brls::FontStash* stash) {
@@ -215,8 +226,11 @@ void DumpProgressScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsi
     // Persistent Footer
     m_footer->frame(ctx);
 
-    // Transition to result screen as soon as worker finishes (and no modal dialog is open)
-    if (!m_transitioned && !m_cancelDialogOpen && m_manager && m_manager->isFinished()) {
+    // Transition to result screen only once the worker finished AND this screen
+    // is the topmost view on the stack (never while a modal Dialog is still closing!)
+    const auto& viewStack = brls::Application::getViewStack();
+    bool isTopView = (!viewStack.empty() && viewStack.back() == this);
+    if (!m_transitioned && !m_cancelDialogOpen && isTopView && m_manager && m_manager->isFinished()) {
         transitionToResults();
     }
 }

@@ -36,6 +36,7 @@ class DumpResultScreen : public brls::View {
     dump::DumpSummary m_summary;
     brls::List* m_list = nullptr;
     Footer* m_footer = nullptr;
+    bool m_returning = false;
 };
 
 } // namespace nxextract::ui
