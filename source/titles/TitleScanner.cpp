@@ -71,12 +71,12 @@ std::string readDisplayVersionFromControlNca(const TitleInfo* info) {
         std::free(nacpCtx);
     };
 
-    if (!nacpInitializeContext(nacpCtx, ncaCtx) || !nacpCtx->nacp) {
+    if (!nacpInitializeContext(nacpCtx, ncaCtx) || !nacpCtx->data) {
         return {};
     }
 
     char verBuf[0x11] = {0};
-    std::memcpy(verBuf, nacpCtx->nacp->display_version, 0x10);
+    std::memcpy(verBuf, nacpCtx->data->display_version, 0x10);
     utilsTrimString(verBuf);
     return std::string(verBuf);
 }
@@ -330,3 +330,4 @@ bool TitleScanner::isGameCardStateUpdated() {
 }
 
 } // namespace nxextract::titles
+

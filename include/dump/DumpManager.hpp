@@ -12,6 +12,7 @@
 #include <core/nxdt_utils.h>
 
 #include <atomic>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -75,3 +76,4 @@ class DumpManager {
 };
 
 } // namespace nxextract::dump
+
