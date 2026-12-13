@@ -13,17 +13,98 @@
 #include <core/nxdt_utils.h>
 
 #include <algorithm>
+#include <cstdlib>
+#include <cstring>
 #include <vector>
 
 namespace nxextract::dump {
 
 namespace {
-constexpr uint64_t kSdSpaceSafetyMargin = 16ULL * 1024ULL * 1024ULL; // 16 MiB
+constexpr uint64_t kSdSpaceSafetyMargin     = 16ULL * 1024ULL * 1024ULL; // 16 MiB
+constexpr size_t   kReadAheadTitleOverride  = 0x800000;                  // 8 MiB sequential read-ahead
+constexpr size_t   kReadAheadApplet         = 0x200000;                  // 2 MiB in Applet Mode
+constexpr size_t   kSmallFileCacheThreshold = 0x200000;                  // Serve files <= 2 MiB via read-ahead cache
 
 struct RomFsEntryRef {
     u64 tableOffset;
     u64 dataOffset;
 };
+
+/// Sequential 8 MiB read-ahead cache over the RomFS data stream.
+/// Collapses thousands of small per-file NCA reads + AES-CTR setups into large
+/// 4 KiB-aligned 8 MiB bursts (minimizing half-duplex SD read/write bus switches).
+class RomFsReadAheadCache {
+  public:
+    RomFsReadAheadCache(RomFileSystemContext* ctx, size_t capacity)
+        : m_ctx(ctx), m_capacity(capacity) {
+        if (m_capacity > 0) {
+            m_buf = static_cast<uint8_t*>(std::malloc(m_capacity));
+            if (!m_buf) m_capacity = 0;
+        }
+    }
+
+    ~RomFsReadAheadCache() {
+        if (m_buf) std::free(m_buf);
+    }
+
+    RomFsReadAheadCache(const RomFsReadAheadCache&) = delete;
+    RomFsReadAheadCache& operator=(const RomFsReadAheadCache&) = delete;
+
+    bool readFile(const RomFileSystemFileEntry* fe, void* dst, size_t size) {
+        if (!m_buf || size > kSmallFileCacheThreshold || size > m_capacity) {
+            return romfsReadFileEntryData(m_ctx, fe, dst, size, 0);
+        }
+
+        const u64 absStart = m_ctx->body_offset + fe->offset;
+        const u64 absEnd = absStart + size;
+        if (absEnd > m_ctx->size) return false;
+
+        // Fast path: fully cached in RAM
+        if (m_validLen > 0 && absStart >= m_windowStart && absEnd <= m_windowStart + m_validLen) {
+            std::memcpy(dst, m_buf + (absStart - m_windowStart), size);
+            return true;
+        }
+
+        // Refill 8 MiB aligned window starting at/before absStart
+        u64 alignedStart = ALIGN_DOWN(absStart, 0x1000ULL);
+        if (alignedStart < m_ctx->body_offset) alignedStart = ALIGN_DOWN(absStart, 16ULL);
+        u64 availFromStart = m_ctx->size - alignedStart;
+        u64 toFetch = std::min<u64>(m_capacity, availFromStart);
+
+        // If alignment shifted start so far back that absEnd doesn't fit, start directly at aligned-16 absStart
+        if (alignedStart + toFetch < absEnd) {
+            alignedStart = ALIGN_DOWN(absStart, 16ULL);
+            availFromStart = m_ctx->size - alignedStart;
+            toFetch = std::min<u64>(m_capacity, availFromStart);
+        }
+
+        // Keep read size 16-byte aligned when not hitting EOF so NCA hits zero-copy AES-CTR fast path
+        if (alignedStart + toFetch < m_ctx->size) {
+            u64 alignedLen = ALIGN_DOWN(toFetch, 16ULL);
+            if (alignedStart + alignedLen >= absEnd) {
+                toFetch = alignedLen;
+            }
+        }
+
+        if (!romfsReadFileSystemData(m_ctx, m_buf, toFetch, alignedStart)) {
+            m_validLen = 0;
+            return romfsReadFileEntryData(m_ctx, fe, dst, size, 0);
+        }
+
+        m_windowStart = alignedStart;
+        m_validLen = static_cast<size_t>(toFetch);
+        std::memcpy(dst, m_buf + (absStart - m_windowStart), size);
+        return true;
+    }
+
+  private:
+    RomFileSystemContext* m_ctx = nullptr;
+    uint8_t* m_buf = nullptr;
+    size_t m_capacity = 0;
+    u64 m_windowStart = 0;
+    size_t m_validLen = 0;
+};
+
 } // namespace
 
 AreaExtractionOutcome RomFsDumper::extract(RomFileSystemContext* romfsCtx,
@@ -43,7 +124,7 @@ AreaExtractionOutcome RomFsDumper::extract(RomFileSystemContext* romfsCtx,
     }
     outcome.expectedBytes = totalSize;
 
-    // Collect all file entries and sort by physical data offset so NCA reads are 100% sequential
+    // Collect all file entries and sort by physical data offset for 100% sequential NCA reads
     std::vector<RomFsEntryRef> entries;
     {
         u64 offset = 0;
@@ -92,7 +173,10 @@ AreaExtractionOutcome RomFsDumper::extract(RomFileSystemContext* romfsCtx,
         return outcome;
     }
 
-    const size_t chunkSize = writer.chunkSize();
+    const size_t maxChunk = writer.maxChunkSize();
+    const size_t readAheadCap = utilsIsAppletMode() ? kReadAheadApplet : kReadAheadTitleOverride;
+    RomFsReadAheadCache readCache(romfsCtx, readAheadCap);
+
     char relPathBuf[FS_MAX_PATH] = {0};
 
     for (const RomFsEntryRef& ref : entries) {
@@ -143,34 +227,36 @@ AreaExtractionOutcome RomFsDumper::extract(RomFileSystemContext* romfsCtx,
         const u64 fileSize = fileEntry->size;
 
         if (fileSize == 0) {
-            if (!writer.enqueueWholeFile(std::move(fullOutPath), -1, 0)) {
+            if (!writer.enqueueWholeFile(std::move(fullOutPath), BufferSpan{}, 0)) {
                 writer.abort();
                 outcome.errorMessage = writer.errorMessage();
                 return outcome;
             }
-        } else if (fileSize <= chunkSize) {
-            int slot = writer.acquireSlot();
-            if (slot < 0) {
+        } else if (fileSize <= maxChunk) {
+            BufferSpan span = writer.reserve(static_cast<size_t>(fileSize));
+            if (!span.valid()) {
                 writer.abort();
                 outcome.errorMessage = writer.hasError() ? writer.errorMessage() : "SD-Writer wurde unterbrochen.";
                 return outcome;
             }
 
             if (cb.isCancelled && cb.isCancelled()) {
-                writer.releaseSlot(slot);
                 writer.abort();
                 outcome.cancelled = true;
                 return outcome;
             }
 
-            if (!romfsReadFileEntryData(romfsCtx, fileEntry, writer.slotData(slot), fileSize, 0)) {
-                writer.releaseSlot(slot);
+            bool readOk = (fileSize <= kSmallFileCacheThreshold)
+                ? readCache.readFile(fileEntry, span.data, static_cast<size_t>(fileSize))
+                : romfsReadFileEntryData(romfsCtx, fileEntry, span.data, fileSize, 0);
+
+            if (!readOk) {
                 writer.abort();
                 outcome.errorMessage = "Lesefehler bei RomFS-Datei: " + relPath;
                 return outcome;
             }
 
-            if (!writer.enqueueWholeFile(std::move(fullOutPath), slot, static_cast<size_t>(fileSize))) {
+            if (!writer.enqueueWholeFile(std::move(fullOutPath), span, static_cast<size_t>(fileSize))) {
                 writer.abort();
                 outcome.errorMessage = writer.errorMessage();
                 return outcome;
@@ -193,29 +279,27 @@ AreaExtractionOutcome RomFsDumper::extract(RomFileSystemContext* romfsCtx,
                     return outcome;
                 }
 
-                int slot = writer.acquireSlot();
-                if (slot < 0) {
+                size_t toRead = static_cast<size_t>(std::min<u64>(maxChunk, fileSize - fileOffset));
+                BufferSpan span = writer.reserve(toRead);
+                if (!span.valid()) {
                     writer.abort();
                     outcome.errorMessage = writer.hasError() ? writer.errorMessage() : "SD-Writer wurde unterbrochen.";
                     return outcome;
                 }
 
                 if (cb.isCancelled && cb.isCancelled()) {
-                    writer.releaseSlot(slot);
                     writer.abort();
                     outcome.cancelled = true;
                     return outcome;
                 }
 
-                size_t toRead = static_cast<size_t>(std::min<u64>(chunkSize, fileSize - fileOffset));
-                if (!romfsReadFileEntryData(romfsCtx, fileEntry, writer.slotData(slot), toRead, fileOffset)) {
-                    writer.releaseSlot(slot);
+                if (!romfsReadFileEntryData(romfsCtx, fileEntry, span.data, toRead, fileOffset)) {
                     writer.abort();
                     outcome.errorMessage = "Lesefehler bei RomFS-Datei: " + relPath;
                     return outcome;
                 }
 
-                if (!writer.enqueueWriteChunk(slot, fileOffset, toRead)) {
+                if (!writer.enqueueWriteChunk(span, fileOffset, toRead)) {
                     writer.abort();
                     outcome.errorMessage = writer.errorMessage();
                     return outcome;

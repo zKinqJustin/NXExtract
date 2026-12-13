@@ -66,7 +66,7 @@ AreaExtractionOutcome ExeFsDumper::extract(PartitionFileSystemContext* pfsCtx,
         return outcome;
     }
 
-    const size_t chunkSize = writer.chunkSize();
+    const size_t maxChunk = writer.maxChunkSize();
 
     for (u32 i = 0; i < entryCount; ++i) {
         if (cb.isCancelled && cb.isCancelled()) {
@@ -107,34 +107,32 @@ AreaExtractionOutcome ExeFsDumper::extract(PartitionFileSystemContext* pfsCtx,
         const u64 fileSize = entry->size;
 
         if (fileSize == 0) {
-            if (!writer.enqueueWholeFile(std::move(outFilePath), -1, 0)) {
+            if (!writer.enqueueWholeFile(std::move(outFilePath), BufferSpan{}, 0)) {
                 writer.abort();
                 outcome.errorMessage = writer.errorMessage();
                 return outcome;
             }
-        } else if (fileSize <= chunkSize) {
-            int slot = writer.acquireSlot();
-            if (slot < 0) {
+        } else if (fileSize <= maxChunk) {
+            BufferSpan span = writer.reserve(static_cast<size_t>(fileSize));
+            if (!span.valid()) {
                 writer.abort();
                 outcome.errorMessage = writer.hasError() ? writer.errorMessage() : "SD-Writer wurde unterbrochen.";
                 return outcome;
             }
 
             if (cb.isCancelled && cb.isCancelled()) {
-                writer.releaseSlot(slot);
                 writer.abort();
                 outcome.cancelled = true;
                 return outcome;
             }
 
-            if (!pfsReadEntryData(pfsCtx, entry, writer.slotData(slot), fileSize, 0)) {
-                writer.releaseSlot(slot);
+            if (!pfsReadEntryData(pfsCtx, entry, span.data, fileSize, 0)) {
                 writer.abort();
                 outcome.errorMessage = "Lesefehler bei ExeFS-Datei: " + safeName;
                 return outcome;
             }
 
-            if (!writer.enqueueWholeFile(std::move(outFilePath), slot, static_cast<size_t>(fileSize))) {
+            if (!writer.enqueueWholeFile(std::move(outFilePath), span, static_cast<size_t>(fileSize))) {
                 writer.abort();
                 outcome.errorMessage = writer.errorMessage();
                 return outcome;
@@ -157,29 +155,27 @@ AreaExtractionOutcome ExeFsDumper::extract(PartitionFileSystemContext* pfsCtx,
                     return outcome;
                 }
 
-                int slot = writer.acquireSlot();
-                if (slot < 0) {
+                size_t toRead = static_cast<size_t>(std::min<u64>(maxChunk, fileSize - offset));
+                BufferSpan span = writer.reserve(toRead);
+                if (!span.valid()) {
                     writer.abort();
                     outcome.errorMessage = writer.hasError() ? writer.errorMessage() : "SD-Writer wurde unterbrochen.";
                     return outcome;
                 }
 
                 if (cb.isCancelled && cb.isCancelled()) {
-                    writer.releaseSlot(slot);
                     writer.abort();
                     outcome.cancelled = true;
                     return outcome;
                 }
 
-                size_t toRead = static_cast<size_t>(std::min<u64>(chunkSize, fileSize - offset));
-                if (!pfsReadEntryData(pfsCtx, entry, writer.slotData(slot), toRead, offset)) {
-                    writer.releaseSlot(slot);
+                if (!pfsReadEntryData(pfsCtx, entry, span.data, toRead, offset)) {
                     writer.abort();
                     outcome.errorMessage = "Lesefehler bei ExeFS-Datei: " + safeName;
                     return outcome;
                 }
 
-                if (!writer.enqueueWriteChunk(slot, offset, toRead)) {
+                if (!writer.enqueueWriteChunk(span, offset, toRead)) {
                     writer.abort();
                     outcome.errorMessage = writer.errorMessage();
                     return outcome;

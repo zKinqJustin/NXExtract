@@ -15,14 +15,23 @@
 #include <deque>
 #include <string>
 #include <unordered_set>
-#include <vector>
 
 namespace nxextract::dump {
 
-/// High-throughput double/multi-buffered asynchronous SD card writer using direct
-/// libnx FsFile/FsFileSystem IPC, preallocated file creation, and directory caching.
-/// Overlaps NCA read + AES-CTR decryption on the caller thread with SD writes on
-/// a dedicated worker thread.
+/// Contiguous reservation inside AsyncSdWriter's bipartite ring buffer.
+struct BufferSpan {
+    void* data = nullptr;
+    size_t offset = 0;
+    size_t allocSize = 0;
+
+    bool valid() const { return data != nullptr && allocSize > 0; }
+};
+
+/// High-throughput asynchronous SD card writer using a large contiguous bipartite
+/// ring buffer (64 MiB in Title Override / 8 MiB in Applet Mode), direct libnx
+/// FsFile/FsFileSystem IPC, preallocated file creation, and directory caching.
+/// Small files pack tightly (64-byte aligned) so thousands of files queue without
+/// stalling the reader, while large files stream in 8 MiB chunks.
 class AsyncSdWriter {
   public:
     AsyncSdWriter();
@@ -31,32 +40,25 @@ class AsyncSdWriter {
     AsyncSdWriter(const AsyncSdWriter&) = delete;
     AsyncSdWriter& operator=(const AsyncSdWriter&) = delete;
 
-    /// Allocates the aligned buffer pool (Title Override: 6 x 4 MiB; Applet Mode: 3 x 1 MiB)
-    /// and starts the background SD writer thread.
+    /// Allocates the ring buffer and starts the background SD writer thread.
     bool start(std::string* outError = nullptr);
 
-    /// Capacity in bytes of each streaming buffer slot.
-    size_t chunkSize() const { return m_chunkSize; }
+    /// Maximum single-chunk transfer size (8 MiB in Title Override, 2 MiB in Applet Mode).
+    size_t maxChunkSize() const { return m_maxChunkSize; }
 
-    /// Acquires a free buffer slot for the producer to fill.
-    /// Blocks until a slot is available, or returns -1 if the writer encountered an error or aborted.
-    int acquireSlot();
+    /// Reserves a contiguous region of at least `byteSize` bytes in the ring buffer.
+    /// Blocks until space is available, or returns an invalid BufferSpan on error/abort.
+    BufferSpan reserve(size_t byteSize);
 
-    /// Returns a writable pointer to the data buffer for `slotIndex`.
-    void* slotData(int slotIndex);
-
-    /// Releases an unused slot back to the pool (e.g. if a read failed before enqueuing).
-    void releaseSlot(int slotIndex);
-
-    /// Enqueues creating, writing (if size > 0), and closing a complete file in one op.
-    /// `slotIndex` may be -1 when `size == 0` (empty file, no buffer needed).
-    bool enqueueWholeFile(std::string fullSdPath, int slotIndex, size_t size);
+    /// Enqueues creating, writing (if dataSize > 0), and closing a complete file in one op.
+    /// Pass an empty BufferSpan{} when `dataSize == 0` (empty file, no ring space used).
+    bool enqueueWholeFile(std::string fullSdPath, BufferSpan span, size_t dataSize);
 
     /// Enqueues creating and opening a multi-chunk file (supports > 4 GiB via BigFile).
     bool enqueueBeginFile(std::string fullSdPath, uint64_t totalSize);
 
     /// Enqueues writing a chunk at `offset` to the currently open multi-chunk file.
-    bool enqueueWriteChunk(int slotIndex, uint64_t offset, size_t size);
+    bool enqueueWriteChunk(BufferSpan span, uint64_t offset, size_t dataSize);
 
     /// Enqueues closing the currently open multi-chunk file.
     bool enqueueEndFile();
@@ -65,7 +67,7 @@ class AsyncSdWriter {
     /// Returns true iff all operations succeeded with zero errors.
     bool finish(std::string* outError = nullptr);
 
-    /// Requests immediate shutdown (for cancellation), closes any open file, and joins the thread.
+    /// Requests immediate shutdown (for cancellation/error), closes any open file, and joins thread.
     void abort();
 
     bool hasError() const { return m_hasError.load(); }
@@ -82,7 +84,8 @@ class AsyncSdWriter {
     struct WriteOp {
         OpKind kind = OpKind::WholeFile;
         std::string sdPath; // Path relative to SD root, starting with '/'
-        int slotIndex = -1;
+        size_t ringOffset = 0;
+        size_t ringAllocSize = 0;
         uint64_t offsetOrTotalSize = 0;
         size_t dataSize = 0;
     };
@@ -95,21 +98,26 @@ class AsyncSdWriter {
     bool createAndOpenFile(const std::string& sdPath, uint64_t totalSize, FsFile* outFile, bool* outOpened);
     void fail(const std::string& msg);
     bool enqueueOp(WriteOp op);
-    void returnSlotToPool(int slotIndex);
+    bool tryReserveLocked(size_t allocSize, size_t* outOffset);
+    void releaseLocked(size_t offset, size_t allocSize);
 
     FsFileSystem* m_sdmcFs = nullptr;
-    size_t m_chunkSize = 0;
-    size_t m_slotCount = 0;
-    std::vector<void*> m_buffers;
+    uint8_t* m_ring = nullptr;
+    size_t m_ringCapacity = 0;
+    size_t m_maxChunkSize = 0;
+
+    size_t m_writePos = 0;
+    size_t m_readPos = 0;
+    size_t m_ringEnd = 0;
+    size_t m_usedBytes = 0;
 
     Thread m_thread{};
     bool m_threadCreated = false;
 
     mutable Mutex m_mutex = 0;
     CondVar m_queueCv = 0;
-    CondVar m_slotCv = 0;
+    CondVar m_spaceCv = 0;
 
-    std::deque<int> m_freeSlots;
     std::deque<WriteOp> m_queue;
 
     bool m_finishRequested = false;

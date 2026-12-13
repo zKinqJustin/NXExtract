@@ -14,25 +14,28 @@
 namespace nxextract::dump {
 
 namespace {
-constexpr size_t kTitleOverrideChunkSize = 0x400000; // 4 MiB
-constexpr size_t kTitleOverrideSlots     = 6;        // 24 MiB total pipeline
-constexpr size_t kAppletChunkSize        = 0x100000; // 1 MiB
-constexpr size_t kAppletSlots            = 3;        // 3 MiB total pipeline
-constexpr size_t kMaxPendingQueueOps     = 64;       // Bound empty-file/command backlog
+constexpr size_t kTitleOverrideRingSize  = 0x4000000; // 64 MiB contiguous ring
+constexpr size_t kTitleOverrideMaxChunk  = 0x800000;  // 8 MiB streaming chunk
+constexpr size_t kAppletRingSize         = 0x800000;  // 8 MiB contiguous ring
+constexpr size_t kAppletMaxChunk         = 0x200000;  // 2 MiB streaming chunk
+constexpr size_t kFallbackRingSize       = 0x400000;  // 4 MiB fallback
+constexpr size_t kFallbackMaxChunk       = 0x100000;  // 1 MiB fallback
+constexpr size_t kSpanAlignment          = 64;
+constexpr size_t kMaxPendingQueueOps     = 2048;      // Allows thousands of small files in flight
 } // namespace
 
 AsyncSdWriter::AsyncSdWriter() {
     mutexInit(&m_mutex);
     condvarInit(&m_queueCv);
-    condvarInit(&m_slotCv);
+    condvarInit(&m_spaceCv);
 }
 
 AsyncSdWriter::~AsyncSdWriter() {
     abort();
-    for (void* buf : m_buffers) {
-        std::free(buf);
+    if (m_ring) {
+        std::free(m_ring);
+        m_ring = nullptr;
     }
-    m_buffers.clear();
 }
 
 bool AsyncSdWriter::start(std::string* outError) {
@@ -42,40 +45,42 @@ bool AsyncSdWriter::start(std::string* outError) {
         return false;
     }
 
-    const bool applet = utilsIsAppletMode();
-    m_chunkSize = applet ? kAppletChunkSize : kTitleOverrideChunkSize;
-    m_slotCount = applet ? kAppletSlots : kTitleOverrideSlots;
+    if (m_ring) {
+        std::free(m_ring);
+        m_ring = nullptr;
+    }
 
-    // Allocate aligned buffers; fall back gracefully to smaller pool if memory is tight
-    auto tryAlloc = [&](size_t slots, size_t chunkSz) -> bool {
-        for (void* b : m_buffers) std::free(b);
-        m_buffers.clear();
-        m_freeSlots.clear();
-        m_buffers.reserve(slots);
-        for (size_t i = 0; i < slots; ++i) {
-            void* ptr = std::malloc(chunkSz);
-            if (!ptr) {
-                for (void* b : m_buffers) std::free(b);
-                m_buffers.clear();
-                m_freeSlots.clear();
-                return false;
-            }
-            m_buffers.push_back(ptr);
-            m_freeSlots.push_back(static_cast<int>(i));
-        }
-        m_chunkSize = chunkSz;
-        m_slotCount = slots;
+    const bool applet = utilsIsAppletMode();
+    auto tryAlloc = [&](size_t ringSize, size_t maxChunk) -> bool {
+        void* p = std::malloc(ringSize);
+        if (!p) return false;
+        m_ring = static_cast<uint8_t*>(p);
+        m_ringCapacity = ringSize;
+        m_maxChunkSize = maxChunk;
         return true;
     };
 
-    if (!tryAlloc(m_slotCount, m_chunkSize)) {
-        // Fallback: 2 x 1 MiB
-        if (!tryAlloc(2, 0x100000)) {
+    if (applet) {
+        if (!tryAlloc(kAppletRingSize, kAppletMaxChunk) &&
+            !tryAlloc(kFallbackRingSize, kFallbackMaxChunk)) {
+            if (outError) *outError = "Nicht genügend Arbeitsspeicher für den SD-Schreibpuffer.";
+            return false;
+        }
+    } else {
+        if (!tryAlloc(kTitleOverrideRingSize, kTitleOverrideMaxChunk) &&
+            !tryAlloc(0x2000000, 0x400000) &&
+            !tryAlloc(kAppletRingSize, kAppletMaxChunk) &&
+            !tryAlloc(kFallbackRingSize, kFallbackMaxChunk)) {
             if (outError) *outError = "Nicht genügend Arbeitsspeicher für den SD-Schreibpuffer.";
             return false;
         }
     }
 
+    m_writePos = 0;
+    m_readPos = 0;
+    m_ringEnd = m_ringCapacity;
+    m_usedBytes = 0;
+    m_queue.clear();
     m_finishRequested = false;
     m_abortRequested.store(false);
     m_hasError.store(false);
@@ -91,39 +96,90 @@ bool AsyncSdWriter::start(std::string* outError) {
     return true;
 }
 
-int AsyncSdWriter::acquireSlot() {
-    mutexLock(&m_mutex);
-    while (m_freeSlots.empty() && !m_abortRequested.load() && !m_hasError.load()) {
-        condvarWait(&m_slotCv, &m_mutex);
+bool AsyncSdWriter::tryReserveLocked(size_t allocSize, size_t* outOffset) {
+    if (allocSize == 0 || allocSize > m_ringCapacity) return false;
+
+    if (m_usedBytes == 0) {
+        m_writePos = 0;
+        m_readPos = 0;
+        m_ringEnd = m_ringCapacity;
+        *outOffset = 0;
+        m_writePos = allocSize;
+        m_usedBytes = allocSize;
+        return true;
     }
-    int slot = -1;
-    if (!m_freeSlots.empty() && !m_abortRequested.load() && !m_hasError.load()) {
-        slot = m_freeSlots.front();
-        m_freeSlots.pop_front();
+
+    if (m_writePos >= m_readPos) {
+        if (m_ringCapacity - m_writePos >= allocSize) {
+            *outOffset = m_writePos;
+            m_writePos += allocSize;
+            m_usedBytes += allocSize;
+            return true;
+        }
+        if (m_readPos >= allocSize) {
+            m_ringEnd = m_writePos;
+            *outOffset = 0;
+            m_writePos = allocSize;
+            m_usedBytes += allocSize;
+            return true;
+        }
+        return false;
+    }
+
+    // Wrapped: valid data is [m_readPos, m_ringEnd) and [0, m_writePos)
+    if (m_readPos - m_writePos >= allocSize) {
+        *outOffset = m_writePos;
+        m_writePos += allocSize;
+        m_usedBytes += allocSize;
+        return true;
+    }
+
+    return false;
+}
+
+void AsyncSdWriter::releaseLocked(size_t offset, size_t allocSize) {
+    if (allocSize == 0) return;
+
+    if (offset == 0 && m_readPos != 0) {
+        m_readPos = 0;
+        m_ringEnd = m_ringCapacity;
+    }
+
+    m_readPos = offset + allocSize;
+    m_usedBytes = (m_usedBytes >= allocSize) ? (m_usedBytes - allocSize) : 0;
+
+    if (m_usedBytes == 0) {
+        m_readPos = 0;
+        m_writePos = 0;
+        m_ringEnd = m_ringCapacity;
+    } else if (m_readPos >= m_ringEnd) {
+        m_readPos = 0;
+        m_ringEnd = m_ringCapacity;
+    }
+
+    condvarWakeOne(&m_spaceCv);
+}
+
+BufferSpan AsyncSdWriter::reserve(size_t byteSize) {
+    BufferSpan span{};
+    if (byteSize == 0 || !m_ring) return span;
+
+    const size_t allocSize = ALIGN_UP(byteSize, kSpanAlignment);
+    if (allocSize > m_ringCapacity) return span;
+
+    mutexLock(&m_mutex);
+    size_t offset = 0;
+    while (!m_abortRequested.load() && !m_hasError.load() && !tryReserveLocked(allocSize, &offset)) {
+        condvarWait(&m_spaceCv, &m_mutex);
+    }
+
+    if (!m_abortRequested.load() && !m_hasError.load()) {
+        span.data = m_ring + offset;
+        span.offset = offset;
+        span.allocSize = allocSize;
     }
     mutexUnlock(&m_mutex);
-    return slot;
-}
-
-void* AsyncSdWriter::slotData(int slotIndex) {
-    if (slotIndex < 0 || static_cast<size_t>(slotIndex) >= m_buffers.size()) return nullptr;
-    return m_buffers[static_cast<size_t>(slotIndex)];
-}
-
-void AsyncSdWriter::releaseSlot(int slotIndex) {
-    if (slotIndex < 0) return;
-    mutexLock(&m_mutex);
-    m_freeSlots.push_back(slotIndex);
-    condvarWakeOne(&m_slotCv);
-    mutexUnlock(&m_mutex);
-}
-
-void AsyncSdWriter::returnSlotToPool(int slotIndex) {
-    if (slotIndex < 0) return;
-    mutexLock(&m_mutex);
-    m_freeSlots.push_back(slotIndex);
-    condvarWakeOne(&m_slotCv);
-    mutexUnlock(&m_mutex);
+    return span;
 }
 
 std::string AsyncSdWriter::toSdRelativePath(const std::string& fullPath) {
@@ -143,14 +199,10 @@ std::string AsyncSdWriter::toSdRelativePath(const std::string& fullPath) {
 bool AsyncSdWriter::enqueueOp(WriteOp op) {
     mutexLock(&m_mutex);
     while (m_queue.size() >= kMaxPendingQueueOps && !m_abortRequested.load() && !m_hasError.load()) {
-        condvarWait(&m_slotCv, &m_mutex);
+        condvarWait(&m_spaceCv, &m_mutex);
     }
 
     if (m_abortRequested.load() || m_hasError.load()) {
-        if (op.slotIndex >= 0) {
-            m_freeSlots.push_back(op.slotIndex);
-            condvarWakeOne(&m_slotCv);
-        }
         mutexUnlock(&m_mutex);
         return false;
     }
@@ -161,13 +213,14 @@ bool AsyncSdWriter::enqueueOp(WriteOp op) {
     return true;
 }
 
-bool AsyncSdWriter::enqueueWholeFile(std::string fullSdPath, int slotIndex, size_t size) {
+bool AsyncSdWriter::enqueueWholeFile(std::string fullSdPath, BufferSpan span, size_t dataSize) {
     WriteOp op;
     op.kind = OpKind::WholeFile;
     op.sdPath = toSdRelativePath(fullSdPath);
-    op.slotIndex = slotIndex;
-    op.offsetOrTotalSize = size;
-    op.dataSize = size;
+    op.ringOffset = span.offset;
+    op.ringAllocSize = span.allocSize;
+    op.offsetOrTotalSize = dataSize;
+    op.dataSize = dataSize;
     return enqueueOp(std::move(op));
 }
 
@@ -175,25 +228,23 @@ bool AsyncSdWriter::enqueueBeginFile(std::string fullSdPath, uint64_t totalSize)
     WriteOp op;
     op.kind = OpKind::BeginFile;
     op.sdPath = toSdRelativePath(fullSdPath);
-    op.slotIndex = -1;
     op.offsetOrTotalSize = totalSize;
-    op.dataSize = 0;
     return enqueueOp(std::move(op));
 }
 
-bool AsyncSdWriter::enqueueWriteChunk(int slotIndex, uint64_t offset, size_t size) {
+bool AsyncSdWriter::enqueueWriteChunk(BufferSpan span, uint64_t offset, size_t dataSize) {
     WriteOp op;
     op.kind = OpKind::WriteChunk;
-    op.slotIndex = slotIndex;
+    op.ringOffset = span.offset;
+    op.ringAllocSize = span.allocSize;
     op.offsetOrTotalSize = offset;
-    op.dataSize = size;
+    op.dataSize = dataSize;
     return enqueueOp(std::move(op));
 }
 
 bool AsyncSdWriter::enqueueEndFile() {
     WriteOp op;
     op.kind = OpKind::EndFile;
-    op.slotIndex = -1;
     return enqueueOp(std::move(op));
 }
 
@@ -222,7 +273,7 @@ void AsyncSdWriter::abort() {
         m_abortRequested.store(true);
         mutexLock(&m_mutex);
         condvarWakeAll(&m_queueCv);
-        condvarWakeAll(&m_slotCv);
+        condvarWakeAll(&m_spaceCv);
         mutexUnlock(&m_mutex);
 
         utilsJoinThread(&m_thread);
@@ -230,12 +281,11 @@ void AsyncSdWriter::abort() {
     }
 
     mutexLock(&m_mutex);
-    while (!m_queue.empty()) {
-        if (m_queue.front().slotIndex >= 0) {
-            m_freeSlots.push_back(m_queue.front().slotIndex);
-        }
-        m_queue.pop_front();
-    }
+    m_queue.clear();
+    m_writePos = 0;
+    m_readPos = 0;
+    m_ringEnd = m_ringCapacity;
+    m_usedBytes = 0;
     mutexUnlock(&m_mutex);
 }
 
@@ -253,7 +303,7 @@ void AsyncSdWriter::fail(const std::string& msg) {
         m_errorMessage = msg;
     }
     m_hasError.store(true);
-    condvarWakeAll(&m_slotCv);
+    condvarWakeAll(&m_spaceCv);
     mutexUnlock(&m_mutex);
 }
 
@@ -266,8 +316,7 @@ bool AsyncSdWriter::ensureParentDirCached(const std::string& sdFilePath) {
         return true;
     }
 
-    // Create missing directory components iteratively and cache every created prefix.
-    // Always copy into a full FS_MAX_PATH buffer because libnx fsFs* IPC reads FS_MAX_PATH bytes.
+    // Copy into full FS_MAX_PATH buffer because libnx fsFs* IPC reads FS_MAX_PATH bytes.
     char fsPath[FS_MAX_PATH];
     size_t pos = 1;
     while (pos <= parent.size()) {
@@ -309,7 +358,6 @@ bool AsyncSdWriter::createAndOpenFile(const std::string& sdPath, uint64_t totalS
 
     Result rc = fsFsCreateFile(m_sdmcFs, fsPath, createSize, createFlags);
     if (R_FAILED(rc)) {
-        // Remove any stale file or ConcatenationFile directory at target path and retry once
         fsFsDeleteFile(m_sdmcFs, fsPath);
         fsFsDeleteDirectoryRecursively(m_sdmcFs, fsPath);
         rc = fsFsCreateFile(m_sdmcFs, fsPath, createSize, createFlags);
@@ -321,7 +369,6 @@ bool AsyncSdWriter::createAndOpenFile(const std::string& sdPath, uint64_t totalS
         }
     }
 
-    // For 0-byte files, fsFsCreateFile already created the empty file cleanly
     if (totalSize == 0) {
         return true;
     }
@@ -376,7 +423,7 @@ void AsyncSdWriter::runWriter() {
             m_queue.pop_front();
             gotOp = true;
             if (m_queue.size() < kMaxPendingQueueOps) {
-                condvarWakeOne(&m_slotCv);
+                condvarWakeOne(&m_spaceCv);
             }
         } else if (m_finishRequested) {
             mutexUnlock(&m_mutex);
@@ -392,9 +439,8 @@ void AsyncSdWriter::runWriter() {
                 FsFile file{};
                 bool opened = false;
                 bool ok = createAndOpenFile(op.sdPath, op.offsetOrTotalSize, &file, &opened);
-                if (ok && opened && op.dataSize > 0 && op.slotIndex >= 0) {
-                    Result rc = fsFileWrite(&file, 0, m_buffers[static_cast<size_t>(op.slotIndex)],
-                                            op.dataSize, FsWriteOption_None);
+                if (ok && opened && op.dataSize > 0 && op.ringAllocSize > 0) {
+                    Result rc = fsFileWrite(&file, 0, m_ring + op.ringOffset, op.dataSize, FsWriteOption_None);
                     if (R_FAILED(rc)) {
                         char hexBuf[32];
                         std::snprintf(hexBuf, sizeof(hexBuf), "0x%X", rc);
@@ -404,8 +450,10 @@ void AsyncSdWriter::runWriter() {
                 if (opened) {
                     fsFileClose(&file);
                 }
-                if (op.slotIndex >= 0) {
-                    returnSlotToPool(op.slotIndex);
+                if (op.ringAllocSize > 0) {
+                    mutexLock(&m_mutex);
+                    releaseLocked(op.ringOffset, op.ringAllocSize);
+                    mutexUnlock(&m_mutex);
                 }
                 break;
             }
@@ -417,18 +465,19 @@ void AsyncSdWriter::runWriter() {
             }
 
             case OpKind::WriteChunk: {
-                if (hasActiveFile && op.dataSize > 0 && op.slotIndex >= 0) {
+                if (hasActiveFile && op.dataSize > 0 && op.ringAllocSize > 0) {
                     Result rc = fsFileWrite(&activeFile, static_cast<s64>(op.offsetOrTotalSize),
-                                            m_buffers[static_cast<size_t>(op.slotIndex)],
-                                            op.dataSize, FsWriteOption_None);
+                                            m_ring + op.ringOffset, op.dataSize, FsWriteOption_None);
                     if (R_FAILED(rc)) {
                         char hexBuf[32];
                         std::snprintf(hexBuf, sizeof(hexBuf), "0x%X", rc);
                         fail("SD-Schreibfehler beim Streaming (" + std::string(hexBuf) + ")");
                     }
                 }
-                if (op.slotIndex >= 0) {
-                    returnSlotToPool(op.slotIndex);
+                if (op.ringAllocSize > 0) {
+                    mutexLock(&m_mutex);
+                    releaseLocked(op.ringOffset, op.ringAllocSize);
+                    mutexUnlock(&m_mutex);
                 }
                 break;
             }
