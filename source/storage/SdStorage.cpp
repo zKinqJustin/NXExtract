@@ -103,7 +103,7 @@ bool SdStorage::commitStagedDirectory(const std::string& stagingDir,
 
         backupDir = finalDir + ".nxextract_old";
         if (directoryExists(backupDir)) {
-            utilsDeleteDirectoryRecursively(backupDir.c_str());
+            fsdevDeleteDirectoryRecursively(backupDir.c_str());
         }
         if (std::rename(finalDir.c_str(), backupDir.c_str()) != 0) {
             if (outError) *outError = "Bestehender Zielordner konnte nicht vorbereitet werden (errno=" + std::to_string(errno) + ").";
@@ -114,6 +114,7 @@ bool SdStorage::commitStagedDirectory(const std::string& stagingDir,
 
     if (std::rename(stagingDir.c_str(), finalDir.c_str()) != 0) {
         int errCode = errno;
+        LOG_MSG_ERROR("std::rename failed: \"%s\" -> \"%s\" (errno=%d)", stagingDir.c_str(), finalDir.c_str(), errCode);
         // Restore previous dump so existing user data is never damaged
         if (movedOld) {
             std::rename(backupDir.c_str(), finalDir.c_str());
@@ -123,7 +124,7 @@ bool SdStorage::commitStagedDirectory(const std::string& stagingDir,
     }
 
     if (movedOld) {
-        utilsDeleteDirectoryRecursively(backupDir.c_str());
+        fsdevDeleteDirectoryRecursively(backupDir.c_str());
     }
 
     utilsCommitSdCardFileSystemChanges();
@@ -143,7 +144,9 @@ void SdStorage::cleanupStagingDirectory(const std::string& stagingDir, const std
 
     if (!directoryExists(stagingDir)) return;
 
-    if (!utilsDeleteDirectoryRecursively(stagingDir.c_str())) {
+    Result rc = fsdevDeleteDirectoryRecursively(stagingDir.c_str());
+    if (R_FAILED(rc)) {
+        LOG_MSG_ERROR("fsdevDeleteDirectoryRecursively failed for \"%s\" (0x%X)", stagingDir.c_str(), rc);
         // Leave an explicit incomplete marker if removal failed
         const std::string markerPath = joinPath(stagingDir, "INCOMPLETE_DUMP.txt");
         if (FILE* fp = std::fopen(markerPath.c_str(), "wb")) {

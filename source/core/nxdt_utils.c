@@ -981,11 +981,9 @@ bool utilsDeleteDirectoryRecursively(const char *path)
 
         if (entry->d_type == DT_DIR)
         {
-            /* Delete directory contents. */
+            /* Delete directory and its contents (recursive call removes entry_path itself). */
             if (!utilsDeleteDirectoryRecursively(entry_path)) goto end;
-
-            /* Delete directory. */
-            status = rmdir(entry_path);
+            status = 0;
         } else {
             /* Delete file. */
             status = unlink(entry_path);

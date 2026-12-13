@@ -186,10 +186,93 @@ std::string formatTitleId(uint64_t titleId) {
     return std::string(buf);
 }
 
+std::string transliterateToAscii(std::string_view input) {
+    std::string out;
+    out.reserve(input.size());
+
+    size_t i = 0;
+    while (i < input.size()) {
+        unsigned char c = static_cast<unsigned char>(input[i]);
+        if (c == '\0') break;
+
+        if (c < 0x80) {
+            out.push_back(static_cast<char>(c));
+            ++i;
+            continue;
+        }
+
+        // Decode UTF-8 codepoint
+        uint32_t cp = 0;
+        size_t len = 1;
+        if ((c & 0xE0) == 0xC0 && i + 1 < input.size()) {
+            cp = ((c & 0x1F) << 6) | (static_cast<unsigned char>(input[i + 1]) & 0x3F);
+            len = 2;
+        } else if ((c & 0xF0) == 0xE0 && i + 2 < input.size()) {
+            cp = ((c & 0x0F) << 12) |
+                 ((static_cast<unsigned char>(input[i + 1]) & 0x3F) << 6) |
+                 (static_cast<unsigned char>(input[i + 2]) & 0x3F);
+            len = 3;
+        } else if ((c & 0xF8) == 0xF0 && i + 3 < input.size()) {
+            cp = ((c & 0x07) << 18) |
+                 ((static_cast<unsigned char>(input[i + 1]) & 0x3F) << 12) |
+                 ((static_cast<unsigned char>(input[i + 2]) & 0x3F) << 6) |
+                 (static_cast<unsigned char>(input[i + 3]) & 0x3F);
+            len = 4;
+        }
+        i += len;
+
+        switch (cp) {
+            // German / Latin accents (Pokémon -> Pokemon, Über -> Ueber, etc.)
+            case 0x00C0: case 0x00C1: case 0x00C2: case 0x00C3: case 0x00C5: out.push_back('A'); break;
+            case 0x00C4: out += "Ae"; break;
+            case 0x00C6: out += "AE"; break;
+            case 0x00C7: out.push_back('C'); break;
+            case 0x00C8: case 0x00C9: case 0x00CA: case 0x00CB: out.push_back('E'); break;
+            case 0x00CC: case 0x00CD: case 0x00CE: case 0x00CF: out.push_back('I'); break;
+            case 0x00D1: out.push_back('N'); break;
+            case 0x00D2: case 0x00D3: case 0x00D4: case 0x00D5: case 0x00D8: out.push_back('O'); break;
+            case 0x00D6: out += "Oe"; break;
+            case 0x00D9: case 0x00DA: case 0x00DB: out.push_back('U'); break;
+            case 0x00DC: out += "Ue"; break;
+            case 0x00DD: out.push_back('Y'); break;
+            case 0x00DF: out += "ss"; break;
+            case 0x00E0: case 0x00E1: case 0x00E2: case 0x00E3: case 0x00E5: out.push_back('a'); break;
+            case 0x00E4: out += "ae"; break;
+            case 0x00E6: out += "ae"; break;
+            case 0x00E7: out.push_back('c'); break;
+            case 0x00E8: case 0x00E9: case 0x00EA: case 0x00EB: out.push_back('e'); break;
+            case 0x00EC: case 0x00ED: case 0x00EE: case 0x00EF: out.push_back('i'); break;
+            case 0x00F1: out.push_back('n'); break;
+            case 0x00F2: case 0x00F3: case 0x00F4: case 0x00F5: case 0x00F8: out.push_back('o'); break;
+            case 0x00F6: out += "oe"; break;
+            case 0x00F9: case 0x00FA: case 0x00FB: out.push_back('u'); break;
+            case 0x00FC: out += "ue"; break;
+            case 0x00FD: case 0x00FF: out.push_back('y'); break;
+            // Typographic punctuation & spaces
+            case 0x00A0: out.push_back(' '); break;
+            case 0x2010: case 0x2011: case 0x2012: case 0x2013: case 0x2014: out.push_back('-'); break;
+            case 0x2018: case 0x2019: out.push_back('\''); break;
+            case 0x201C: case 0x201D: break;
+            // Trademark / Registered / Copyright symbols -> strip cleanly
+            case 0x00A9: case 0x00AE: case 0x2122: break;
+            // Non-Latin glyphs (e.g. CJK/symbols): skip cleanly so top-level SD folders stay 100% ASCII
+            default: break;
+        }
+    }
+
+    return out;
+}
+
 std::string makeGameFolderName(std::string_view gameName, uint64_t titleId, bool includeTitleId) {
     const std::string tidSuffix = " [" + formatTitleId(titleId) + "]";
     const size_t maxBaseBytes = includeTitleId ? (100 - tidSuffix.size()) : 100;
-    std::string base = sanitizeSegment(gameName, maxBaseBytes);
+
+    std::string asciiName = transliterateToAscii(gameName);
+    std::string base = sanitizeSegment(asciiName, maxBaseBytes);
+    // If a title had only non-Latin characters (e.g. pure Japanese), include Title ID for uniqueness
+    if (base == "Untitled") {
+        return "Title " + formatTitleId(titleId);
+    }
     if (includeTitleId) {
         return base + tidSuffix;
     }
@@ -199,7 +282,7 @@ std::string makeGameFolderName(std::string_view gameName, uint64_t titleId, bool
 std::string makeDlcFolderName(uint32_t dlcIndex, uint64_t dlcTitleId, std::string_view customName) {
     const std::string tidSuffix = " [" + formatTitleId(dlcTitleId) + "]";
     if (!customName.empty()) {
-        std::string clean = sanitizeSegment(customName, 100 - tidSuffix.size());
+        std::string clean = sanitizeSegment(transliterateToAscii(customName), 100 - tidSuffix.size());
         return clean + tidSuffix;
     }
     char prefix[32];

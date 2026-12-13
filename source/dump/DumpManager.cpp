@@ -407,6 +407,10 @@ void DumpManager::runWorker() {
 
     m_transferStartTickNs.store(armTicksToNs(armGetSystemTick()), std::memory_order_relaxed);
 
+    LOG_MSG_INFO("Starting dump: game=\"%s\" mode=\"%s\" root=\"%s\" items=%zu overwrite=%s",
+                 m_plan.gameName.c_str(), dumpModeLabel(m_plan.mode), m_plan.gameRootDir.c_str(),
+                 m_plan.items.size(), (m_policy == ConflictPolicy::Overwrite) ? "yes" : "no");
+
     const bool allowOverwrite = (m_policy == ConflictPolicy::Overwrite);
 
     for (size_t i = 0; i < m_plan.items.size(); ++i) {
@@ -838,6 +842,12 @@ DumpItemResult DumpManager::executeSingleItem(const DumpTaskItem& item,
         storage::SdStorage::ensureDirectory(result.outputDir);
         storage::writeDumpInfoJsonFile(storage::joinPath(result.outputDir, "dump-info.json"), meta);
         storage::SdStorage::commitFileSystem();
+        LOG_MSG_INFO("Dump item finished: dir=\"%s\" files=%llu bytes=%llu romfs=%s exefs=%s",
+                     result.outputDir.c_str(),
+                     static_cast<unsigned long long>(result.filesWritten),
+                     static_cast<unsigned long long>(result.bytesWritten),
+                     dumpStageStatusLabel(result.romFsStatus),
+                     dumpStageStatusLabel(result.exeFsStatus));
     } else if (romFsFailed || exeFsFailed) {
         result.overallStatus = DumpStageStatus::Failed;
         result.errorMessage = !result.romFsNote.empty() ? result.romFsNote : result.exeFsNote;

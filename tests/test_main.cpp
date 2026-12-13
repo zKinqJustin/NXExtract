@@ -138,6 +138,9 @@ void testFolderConflicts() {
     CHECK(!gameFolderNameCollides(games, 0x0100AAAA00022000ULL));
 
     CHECK(makeGameFolderName("Super Game", 0x0100152000022000ULL, true) == "Super Game [0100152000022000]");
+    CHECK(makeGameFolderName("Pok\xC3\xA9mon\xE2\x84\xA2 Schild", 0x01008DB008C2C000ULL, false) == "Pokemon Schild");
+    CHECK(makeGameFolderName("Pok\xC3\xA9mon Feuerrote Edition", 0x01007F8023416000ULL, false) == "Pokemon Feuerrote Edition");
+    CHECK(makeGameFolderName("\xE3\x83\x9E\xE3\x83\xAA\xE3\x82\xAA", 0x0100152000022000ULL, false) == "Title 0100152000022000");
     CHECK(makeDlcFolderName(1, 0x0100152000023001ULL) == "DLC 001 [0100152000023001]");
 }
 
