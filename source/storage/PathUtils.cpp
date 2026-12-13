@@ -65,7 +65,7 @@ void trimEdgeDotsAndSpaces(std::string& s) {
     while (!s.empty() && (s.front() == ' ' || s.front() == '.')) {
         s.erase(s.begin());
     }
-    while (!s.empty() && (s.back() == ' ' || s.back() == '.')) {
+    while (!s.empty() && (s.back() == ' ' || s.back() == '.' || s.back() == '_')) {
         s.pop_back();
     }
 }

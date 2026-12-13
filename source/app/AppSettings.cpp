@@ -7,6 +7,7 @@
 
 #include "app/AppSettings.hpp"
 
+#include <core/nxdt_utils.h>
 #include <core/config.h>
 
 namespace nxextract::app {
@@ -66,3 +67,4 @@ void AppSettings::resetDefaults() {
 }
 
 } // namespace nxextract::app
+

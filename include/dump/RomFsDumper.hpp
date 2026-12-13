@@ -9,6 +9,7 @@
 
 #include "dump/ExeFsDumper.hpp"
 
+#include <core/nxdt_utils.h>
 #include <core/romfs.h>
 
 #include <string>
@@ -25,3 +26,4 @@ class RomFsDumper {
 };
 
 } // namespace nxextract::dump
+

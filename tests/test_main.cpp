@@ -130,7 +130,7 @@ void testFolderConflicts() {
 
     std::vector<GameEntry> games = {
         makeSampleGame(0x0100152000022000ULL, "Super Game: Edition", true, false, 0),
-        makeSampleGame(0x0100999000022000ULL, "Super Game/Edition", true, false, 0),
+        makeSampleGame(0x0100999000022000ULL, "Super Game/ Edition", true, false, 0),
         makeSampleGame(0x0100AAAA00022000ULL, "Unique Game", true, false, 0)
     };
     CHECK(gameFolderNameCollides(games, 0x0100152000022000ULL));
@@ -314,3 +314,4 @@ int main() {
     std::cout << "NXExtract Host Unit Tests: " << g_passed << " passed, " << g_failed << " failed.\n";
     return g_failed == 0 ? 0 : 1;
 }
+

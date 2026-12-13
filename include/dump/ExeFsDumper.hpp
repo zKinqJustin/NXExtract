@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include <core/nxdt_utils.h>
 #include <core/pfs.h>
 
 #include <cstdint>
@@ -40,3 +41,4 @@ class ExeFsDumper {
 };
 
 } // namespace nxextract::dump
+
