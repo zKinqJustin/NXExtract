@@ -34,14 +34,24 @@ Geprüfte Bereiche:
 - **Ergebnisaggregation & Abbruchzustände (`aggregateDumpSummary`)**: Fehler bei einem einzelnen DLC bricht übrige DLCs nicht ab; Zähler für `Succeeded`, `Skipped`, `Failed`, `Cancelled` sowie Gesamtdateien/-bytes.
 - **Bibliotheksfilter & -sortierung (`TitleInfo`)**: Suche nach Name, Publisher und Titel-ID (case-insensitive) sowie alle 4 Sortiermodi.
 
-**Ergebnis (CI-Verifikation):** *Wird nach erstem CI-Lauf aktualisiert.*
+**Ergebnis (CI-Verifikation – Run `#49169200415`, Commit `c8ab9f3`):**
+- Compiler: `g++ 15.2.0` (`-std=c++20 -Wall -Wextra -Werror`) auf `ubuntu-latest`
+- Ergebnis: **100 % bestanden** (`1/1 Test #1: nxextract_unit_tests`, 91 Assertions bestanden, 0 fehlgeschlagen)
 
 ---
 
 ## 3. Switch-1-NRO Cross-Compile (`devkitpro/devkita64`)
 
-- **Build-Status:** *Wird nach erstem CI-Lauf aktualisiert.*
-- **Toolchain-Versionen:** *Werden aus dem CI-Buildlog eingetragen.*
+- **Build-Status:** **BESTANDEN** (CI-Run `#49169200415`, Commit `c8ab9f3`, `-Wall -Werror -O2 -flto`)
+- **Erzeugtes Artefakt:** `NXExtract.nro` (7.949.464 Bytes / 7,58 MiB; verifizierte Header: `NRO0` + `ASET` inkl. NACP, 256×256-Icon & RomFS) sowie `NXExtract.elf` (28.418.464 Bytes)
+- **Verwendete Toolchain-Versionen:**
+  - `aarch64-none-elf-gcc (devkitA64) 15.2.0`
+  - `libnx`: `switchbrew/libnx` (aktueller `master`-Stand für HOS-21+/23+-`NacpStruct::lang_data`-Support in `libnxtc`; Basis-Container enthielt `libnx 4.12.0-1`)
+  - `switch-glfw 3.3.4-2`
+  - `switch-mesa 20.1.0-5`
+  - `switch-mbedtls 2.28.10-1`
+  - `switch-zlib 1.3.1-1`
+  - Submodule: `borealis` (`a4eaaf45`), `libnxtc` (`aa0a375f`)
 
 ---
 
@@ -72,3 +82,4 @@ Vor einem offiziellen Release auf echter Nintendo-Switch-1-Hardware mit **eigene
 - [ ] **Abbruch:** Druck auf `B` während laufendem Dump zeigt Sicherheitsabfrage, stoppt kontrolliert, bereinigt nur `.nxextract_tmp` und lässt ältere Dumps unversehrt.
 - [ ] **Randfälle:** Spiel ohne Update, Spiel mit vielen DLCs, Spiel mit Multi-Program-NCA, Spiel mit Datei > 4 GiB auf FAT32, knapper SD-Speicherplatz, Handheld (720p) & Docked (1080p).
 - [ ] **Sauberes Beenden:** Rückkehr ins hbmenu ohne Freeze, Absturz oder hängende Services.
+

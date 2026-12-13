@@ -53,7 +53,7 @@ export DEVKITPRO=/opt/devkitpro
 make -j$(nproc)
 ```
 
-> **Hinweis zu `libnx`:** Falls `switch-dev` im verwendeten Paketstand älter als aktuelle Horizon-OS-23.x-Header sein sollte, kann `switchbrew/libnx` aus dem Quellcode installiert werden (`make install`). Der GitHub-Actions-Workflow `.github/workflows/ci.yml` bildet diesen Fallback automatisch ab.
+> **Wichtig zu `libnx`:** `libnxtc` nutzt das aktuelle `NacpStruct::lang_data`-Layout für komprimierte NACP-Titelblöcke (HOS 21+/23+). Falls `dkp-pacman` im Basis-Image noch `libnx 4.12.0` liefert, muss vorab `switchbrew/libnx` aus dem Quellcode installiert werden (`git clone --depth 1 --recursive https://github.com/switchbrew/libnx.git && make -C libnx install`). Der GitHub-Actions-Workflow `.github/workflows/ci.yml` führt diesen Schritt automatisch aus.
 
 ---
 
@@ -74,3 +74,4 @@ ctest --test-dir tests/build --output-on-failure
 Jeder Push auf `main` sowie manuelle `workflow_dispatch`-Läufe führen automatisch aus:
 1. **`Host C++20 Unit Tests`** (`ubuntu-latest`)
 2. **`Build Switch NRO (devkitA64)`** (`devkitpro/devkita64`), inkl. Upload von `NXExtract.nro` und `NXExtract.elf` als Build-Artefakt.
+
