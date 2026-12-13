@@ -6,22 +6,17 @@
  */
 
 #include "dump/ExeFsDumper.hpp"
+#include "dump/AsyncSdWriter.hpp"
 #include "storage/PathUtils.hpp"
 #include "storage/SdStorage.hpp"
 
 #include <core/nxdt_utils.h>
-#include <utils/scope_guard.hpp>
 
 #include <algorithm>
-#include <cerrno>
-#include <cstdio>
-#include <cstdlib>
-#include <unistd.h>
 
 namespace nxextract::dump {
 
 namespace {
-constexpr size_t kChunkSize = 0x100000; // 1 MiB streaming buffer
 constexpr uint64_t kSdSpaceSafetyMargin = 16ULL * 1024ULL * 1024ULL; // 16 MiB
 } // namespace
 
@@ -64,28 +59,38 @@ AreaExtractionOutcome ExeFsDumper::extract(PartitionFileSystemContext* pfsCtx,
         return outcome;
     }
 
-    void* ioBuf = std::malloc(kChunkSize);
-    if (!ioBuf) {
-        outcome.errorMessage = "Nicht genügend Arbeitsspeicher für ExeFS-Puffer.";
+    AsyncSdWriter writer;
+    std::string writerErr;
+    if (!writer.start(&writerErr)) {
+        outcome.errorMessage = writerErr.empty() ? "SD-Writer konnte nicht gestartet werden." : writerErr;
         return outcome;
     }
-    ON_SCOPE_EXIT { std::free(ioBuf); };
+
+    const size_t chunkSize = writer.chunkSize();
 
     for (u32 i = 0; i < entryCount; ++i) {
         if (cb.isCancelled && cb.isCancelled()) {
+            writer.abort();
             outcome.cancelled = true;
+            return outcome;
+        }
+        if (writer.hasError()) {
+            writer.abort();
+            outcome.errorMessage = writer.errorMessage();
             return outcome;
         }
 
         const PartitionFileSystemEntry* entry = pfsGetEntryByIndex(pfsCtx, i);
         const char* rawName = entry ? pfsGetEntryName(pfsCtx, entry) : nullptr;
         if (!entry || !rawName || rawName[0] == '\0') {
+            writer.abort();
             outcome.errorMessage = "Fehlerhafter ExeFS-Dateieintrag (#" + std::to_string(i) + ").";
             return outcome;
         }
 
         std::string safeName = storage::sanitizeSegment(rawName, 120);
         if (!storage::isSafeRelativePath(safeName)) {
+            writer.abort();
             outcome.errorMessage = "Ungültiger Dateiname in ExeFS: " + std::string(rawName);
             return outcome;
         }
@@ -94,71 +99,111 @@ AreaExtractionOutcome ExeFsDumper::extract(PartitionFileSystemContext* pfsCtx,
 
         std::string outFilePath = storage::joinPath(targetDir, safeName);
         if (outFilePath.size() >= FS_MAX_PATH) {
+            writer.abort();
             outcome.errorMessage = "Zielpfad zu lang für SD-Karte: " + safeName;
             return outcome;
         }
 
-        storage::SdStorage::ensureParentDirectory(outFilePath);
+        const u64 fileSize = entry->size;
 
-        if (entry->size > FAT32_FILESIZE_LIMIT) {
-            if (!utilsCreateConcatenationFile(outFilePath.c_str())) {
-                outcome.errorMessage = "Concatenation-Datei für >4 GiB ExeFS-Datei fehlgeschlagen: " + safeName;
+        if (fileSize == 0) {
+            if (!writer.enqueueWholeFile(std::move(outFilePath), -1, 0)) {
+                writer.abort();
+                outcome.errorMessage = writer.errorMessage();
                 return outcome;
             }
-        }
+        } else if (fileSize <= chunkSize) {
+            int slot = writer.acquireSlot();
+            if (slot < 0) {
+                writer.abort();
+                outcome.errorMessage = writer.hasError() ? writer.errorMessage() : "SD-Writer wurde unterbrochen.";
+                return outcome;
+            }
 
-        FILE* fp = std::fopen(outFilePath.c_str(), "wb");
-        if (!fp) {
-            outcome.errorMessage = "Konnte ExeFS-Datei nicht öffnen: " + safeName + " (errno=" + std::to_string(errno) + ").";
-            return outcome;
-        }
-
-        std::setvbuf(fp, nullptr, _IONBF, 0);
-        if (entry->size > 0) {
-            ftruncate(fileno(fp), static_cast<off_t>(entry->size));
-        }
-
-        u64 offset = 0;
-        bool writeOk = true;
-        while (offset < entry->size) {
             if (cb.isCancelled && cb.isCancelled()) {
-                std::fclose(fp);
+                writer.releaseSlot(slot);
+                writer.abort();
                 outcome.cancelled = true;
                 return outcome;
             }
 
-            size_t toRead = static_cast<size_t>(std::min<u64>(kChunkSize, entry->size - offset));
-            if (!pfsReadEntryData(pfsCtx, entry, ioBuf, toRead, offset)) {
+            if (!pfsReadEntryData(pfsCtx, entry, writer.slotData(slot), fileSize, 0)) {
+                writer.releaseSlot(slot);
+                writer.abort();
                 outcome.errorMessage = "Lesefehler bei ExeFS-Datei: " + safeName;
-                writeOk = false;
-                break;
+                return outcome;
             }
 
-            size_t written = std::fwrite(ioBuf, 1, toRead, fp);
-            if (written != toRead || std::ferror(fp)) {
-                outcome.errorMessage = "Schreibfehler bei ExeFS-Datei: " + safeName + " (errno=" + std::to_string(errno) + ").";
-                writeOk = false;
-                break;
+            if (!writer.enqueueWholeFile(std::move(outFilePath), slot, static_cast<size_t>(fileSize))) {
+                writer.abort();
+                outcome.errorMessage = writer.errorMessage();
+                return outcome;
             }
 
-            offset += toRead;
-            outcome.bytesWritten += toRead;
-            if (cb.onBytesWritten) cb.onBytesWritten(toRead);
-        }
+            outcome.bytesWritten += fileSize;
+            if (cb.onBytesWritten) cb.onBytesWritten(fileSize);
+        } else {
+            if (!writer.enqueueBeginFile(std::move(outFilePath), fileSize)) {
+                writer.abort();
+                outcome.errorMessage = writer.errorMessage();
+                return outcome;
+            }
 
-        int closeRc = std::fclose(fp);
-        if (!writeOk) {
-            return outcome;
-        }
-        if (closeRc != 0) {
-            outcome.errorMessage = "Fehler beim Schließen der ExeFS-Datei: " + safeName;
-            return outcome;
+            u64 offset = 0;
+            while (offset < fileSize) {
+                if (cb.isCancelled && cb.isCancelled()) {
+                    writer.abort();
+                    outcome.cancelled = true;
+                    return outcome;
+                }
+
+                int slot = writer.acquireSlot();
+                if (slot < 0) {
+                    writer.abort();
+                    outcome.errorMessage = writer.hasError() ? writer.errorMessage() : "SD-Writer wurde unterbrochen.";
+                    return outcome;
+                }
+
+                if (cb.isCancelled && cb.isCancelled()) {
+                    writer.releaseSlot(slot);
+                    writer.abort();
+                    outcome.cancelled = true;
+                    return outcome;
+                }
+
+                size_t toRead = static_cast<size_t>(std::min<u64>(chunkSize, fileSize - offset));
+                if (!pfsReadEntryData(pfsCtx, entry, writer.slotData(slot), toRead, offset)) {
+                    writer.releaseSlot(slot);
+                    writer.abort();
+                    outcome.errorMessage = "Lesefehler bei ExeFS-Datei: " + safeName;
+                    return outcome;
+                }
+
+                if (!writer.enqueueWriteChunk(slot, offset, toRead)) {
+                    writer.abort();
+                    outcome.errorMessage = writer.errorMessage();
+                    return outcome;
+                }
+
+                offset += toRead;
+                outcome.bytesWritten += toRead;
+                if (cb.onBytesWritten) cb.onBytesWritten(toRead);
+            }
+
+            if (!writer.enqueueEndFile()) {
+                writer.abort();
+                outcome.errorMessage = writer.errorMessage();
+                return outcome;
+            }
         }
 
         ++outcome.filesWritten;
     }
 
-    storage::SdStorage::commitFileSystem();
+    if (!writer.finish(&writerErr)) {
+        outcome.errorMessage = writerErr.empty() ? "SD-Schreibvorgang fehlgeschlagen." : writerErr;
+        return outcome;
+    }
 
     // Final integrity check: verify exact file count and byte count
     if (outcome.filesWritten != entryCount || outcome.bytesWritten != totalSize) {

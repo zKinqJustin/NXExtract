@@ -72,7 +72,12 @@ class DumpManager {
     DumpProgressSnapshot m_progress;
     DumpSummary m_summary;
 
+    std::atomic<uint64_t> m_atomicTotalBytes{0};
+    std::atomic<uint64_t> m_atomicItemBytes{0};
+    std::atomic<uint64_t> m_lastFileUiUpdateNs{0};
+
     u64 m_startTickNs = 0;
+    std::atomic<uint64_t> m_transferStartTickNs{0};
 };
 
 } // namespace nxextract::dump

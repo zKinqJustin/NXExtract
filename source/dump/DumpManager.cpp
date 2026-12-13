@@ -231,7 +231,11 @@ bool DumpManager::start(DumpPlan plan, ConflictPolicy policy) {
     m_cancelRequested.store(false);
     m_finished.store(false);
     m_running.store(true);
+    m_atomicTotalBytes.store(0, std::memory_order_relaxed);
+    m_atomicItemBytes.store(0, std::memory_order_relaxed);
+    m_lastFileUiUpdateNs.store(0, std::memory_order_relaxed);
     m_startTickNs = armTicksToNs(armGetSystemTick());
+    m_transferStartTickNs.store(0, std::memory_order_relaxed);
 
     updateProgress([&](DumpProgressSnapshot& p) {
         p = DumpProgressSnapshot{};
@@ -269,6 +273,31 @@ DumpProgressSnapshot DumpManager::getProgressSnapshot() const {
     mutexLock(&m_mutex);
     copy = m_progress;
     mutexUnlock(&m_mutex);
+
+    const uint64_t totalBytes = m_atomicTotalBytes.load(std::memory_order_relaxed);
+    const uint64_t itemBytes = m_atomicItemBytes.load(std::memory_order_relaxed);
+    if (totalBytes > copy.totalBytesWritten) copy.totalBytesWritten = totalBytes;
+    if (itemBytes > copy.currentItemBytesWritten) copy.currentItemBytesWritten = itemBytes;
+
+    u64 nowNs = armTicksToNs(armGetSystemTick());
+    if (m_running.load()) {
+        copy.elapsedSeconds = (nowNs >= m_startTickNs) ? ((nowNs - m_startTickNs) / 1000000000ULL) : 0;
+        u64 xferStart = m_transferStartTickNs.load(std::memory_order_relaxed);
+        if (xferStart > 0 && nowNs > xferStart && copy.totalBytesWritten > 0) {
+            double xferSec = static_cast<double>(nowNs - xferStart) / 1e9;
+            if (xferSec >= 0.2) {
+                copy.bytesPerSecond = static_cast<double>(copy.totalBytesWritten) / xferSec;
+                if (copy.hasKnownTotalSize && copy.totalBytesExpected > copy.totalBytesWritten &&
+                    copy.bytesPerSecond > 1.0) {
+                    uint64_t remainingBytes = copy.totalBytesExpected - copy.totalBytesWritten;
+                    copy.estimatedRemainingSeconds = static_cast<uint64_t>(static_cast<double>(remainingBytes) / copy.bytesPerSecond);
+                    copy.hasEta = true;
+                } else {
+                    copy.hasEta = false;
+                }
+            }
+        }
+    }
     return copy;
 }
 
@@ -290,19 +319,27 @@ void DumpManager::join() {
 void DumpManager::updateProgress(const std::function<void(DumpProgressSnapshot&)>& updater) {
     u64 nowNs = armTicksToNs(armGetSystemTick());
     uint64_t elapsedSec = (nowNs >= m_startTickNs) ? ((nowNs - m_startTickNs) / 1000000000ULL) : 0;
+    const uint64_t totalBytes = m_atomicTotalBytes.load(std::memory_order_relaxed);
+    const uint64_t itemBytes = m_atomicItemBytes.load(std::memory_order_relaxed);
 
     mutexLock(&m_mutex);
     updater(m_progress);
+    m_progress.totalBytesWritten = totalBytes;
+    m_progress.currentItemBytesWritten = itemBytes;
     m_progress.elapsedSeconds = elapsedSec;
-    if (elapsedSec > 0 && m_progress.totalBytesWritten > 0) {
-        m_progress.bytesPerSecond = static_cast<double>(m_progress.totalBytesWritten) / static_cast<double>(elapsedSec);
-        if (m_progress.hasKnownTotalSize && m_progress.totalBytesExpected > m_progress.totalBytesWritten &&
-            m_progress.bytesPerSecond > 1.0) {
-            uint64_t remainingBytes = m_progress.totalBytesExpected - m_progress.totalBytesWritten;
-            m_progress.estimatedRemainingSeconds = static_cast<uint64_t>(static_cast<double>(remainingBytes) / m_progress.bytesPerSecond);
-            m_progress.hasEta = true;
-        } else {
-            m_progress.hasEta = false;
+    u64 xferStart = m_transferStartTickNs.load(std::memory_order_relaxed);
+    if (xferStart > 0 && nowNs > xferStart && m_progress.totalBytesWritten > 0) {
+        double xferSec = static_cast<double>(nowNs - xferStart) / 1e9;
+        if (xferSec >= 0.2) {
+            m_progress.bytesPerSecond = static_cast<double>(m_progress.totalBytesWritten) / xferSec;
+            if (m_progress.hasKnownTotalSize && m_progress.totalBytesExpected > m_progress.totalBytesWritten &&
+                m_progress.bytesPerSecond > 1.0) {
+                uint64_t remainingBytes = m_progress.totalBytesExpected - m_progress.totalBytesWritten;
+                m_progress.estimatedRemainingSeconds = static_cast<uint64_t>(static_cast<double>(remainingBytes) / m_progress.bytesPerSecond);
+                m_progress.hasEta = true;
+            } else {
+                m_progress.hasEta = false;
+            }
         }
     }
     mutexUnlock(&m_mutex);
@@ -368,6 +405,8 @@ void DumpManager::runWorker() {
         p.hasKnownTotalSize = (grandTotalBytes > 0);
     });
 
+    m_transferStartTickNs.store(armTicksToNs(armGetSystemTick()), std::memory_order_relaxed);
+
     const bool allowOverwrite = (m_policy == ConflictPolicy::Overwrite);
 
     for (size_t i = 0; i < m_plan.items.size(); ++i) {
@@ -383,6 +422,7 @@ void DumpManager::runWorker() {
             continue;
         }
 
+        m_atomicItemBytes.store(0, std::memory_order_relaxed);
         updateProgress([&](DumpProgressSnapshot& p) {
             p.currentItemIndex = i;
             p.currentContentLabel = m_plan.items[i].displayName;
@@ -509,19 +549,22 @@ DumpItemResult DumpManager::executeSingleItem(const DumpTaskItem& item,
     bool missingTitleKeyEncountered = false;
 
     auto makeCallbacks = [&](const char* areaLabel) -> StreamProgressCallbacks {
+        static constexpr u64 kUiThrottleNs = 50000000ULL; // 50 ms (~20 Hz UI updates)
         StreamProgressCallbacks cb;
-        cb.isCancelled = [this]() { return m_cancelRequested.load(); };
+        cb.isCancelled = [this]() { return m_cancelRequested.load(std::memory_order_relaxed); };
         cb.onFileStart = [this, areaLabel](const std::string& relPath) {
+            u64 nowNs = armTicksToNs(armGetSystemTick());
+            u64 prevNs = m_lastFileUiUpdateNs.load(std::memory_order_relaxed);
+            if (nowNs >= prevNs && (nowNs - prevNs) < kUiThrottleNs) return;
+            m_lastFileUiUpdateNs.store(nowNs, std::memory_order_relaxed);
             updateProgress([&](DumpProgressSnapshot& p) {
                 p.currentAreaLabel = areaLabel;
                 p.currentFile = relPath;
             });
         };
         cb.onBytesWritten = [this](uint64_t delta) {
-            updateProgress([&](DumpProgressSnapshot& p) {
-                p.currentItemBytesWritten += delta;
-                p.totalBytesWritten += delta;
-            });
+            m_atomicItemBytes.fetch_add(delta, std::memory_order_relaxed);
+            m_atomicTotalBytes.fetch_add(delta, std::memory_order_relaxed);
         };
         return cb;
     };

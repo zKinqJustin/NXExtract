@@ -6,24 +6,24 @@
  */
 
 #include "dump/RomFsDumper.hpp"
+#include "dump/AsyncSdWriter.hpp"
 #include "storage/PathUtils.hpp"
 #include "storage/SdStorage.hpp"
 
 #include <core/nxdt_utils.h>
-#include <utils/scope_guard.hpp>
 
 #include <algorithm>
-#include <cerrno>
-#include <cstdio>
-#include <cstdlib>
-#include <unistd.h>
+#include <vector>
 
 namespace nxextract::dump {
 
 namespace {
-constexpr size_t kChunkSize = 0x100000; // 1 MiB streaming buffer
 constexpr uint64_t kSdSpaceSafetyMargin = 16ULL * 1024ULL * 1024ULL; // 16 MiB
-constexpr uint32_t kCommitEveryNFiles = 32;
+
+struct RomFsEntryRef {
+    u64 tableOffset;
+    u64 dataOffset;
+};
 } // namespace
 
 AreaExtractionOutcome RomFsDumper::extract(RomFileSystemContext* romfsCtx,
@@ -43,8 +43,8 @@ AreaExtractionOutcome RomFsDumper::extract(RomFileSystemContext* romfsCtx,
     }
     outcome.expectedBytes = totalSize;
 
-    // Count expected files in file table
-    uint64_t expectedFileCount = 0;
+    // Collect all file entries and sort by physical data offset so NCA reads are 100% sequential
+    std::vector<RomFsEntryRef> entries;
     {
         u64 offset = 0;
         while (offset < romfsCtx->file_table_size) {
@@ -53,15 +53,21 @@ AreaExtractionOutcome RomFsDumper::extract(RomFileSystemContext* romfsCtx,
                 outcome.errorMessage = "Fehlerhafte RomFS-Dateitabelle.";
                 return outcome;
             }
-            ++expectedFileCount;
+            entries.push_back({offset, fe->offset});
             offset += ALIGN_UP(sizeof(RomFileSystemFileEntry) + fe->name_length, ROMFS_TABLE_ENTRY_ALIGNMENT);
         }
     }
 
+    const uint64_t expectedFileCount = entries.size();
     if (expectedFileCount == 0) {
         outcome.errorMessage = "RomFS enthält keine Dateien.";
         return outcome;
     }
+
+    std::sort(entries.begin(), entries.end(), [](const RomFsEntryRef& a, const RomFsEntryRef& b) {
+        if (a.dataOffset != b.dataOffset) return a.dataOffset < b.dataOffset;
+        return a.tableOffset < b.tableOffset;
+    });
 
     // Check SD free space before writing
     uint64_t freeSpace = 0;
@@ -79,25 +85,31 @@ AreaExtractionOutcome RomFsDumper::extract(RomFileSystemContext* romfsCtx,
         return outcome;
     }
 
-    void* ioBuf = std::malloc(kChunkSize);
-    if (!ioBuf) {
-        outcome.errorMessage = "Nicht genügend Arbeitsspeicher für RomFS-Puffer.";
+    AsyncSdWriter writer;
+    std::string writerErr;
+    if (!writer.start(&writerErr)) {
+        outcome.errorMessage = writerErr.empty() ? "SD-Writer konnte nicht gestartet werden." : writerErr;
         return outcome;
     }
-    ON_SCOPE_EXIT { std::free(ioBuf); };
 
+    const size_t chunkSize = writer.chunkSize();
     char relPathBuf[FS_MAX_PATH] = {0};
-    u64 curEntryOffset = 0;
-    uint32_t filesSinceCommit = 0;
 
-    while (curEntryOffset < romfsCtx->file_table_size) {
+    for (const RomFsEntryRef& ref : entries) {
         if (cb.isCancelled && cb.isCancelled()) {
+            writer.abort();
             outcome.cancelled = true;
             return outcome;
         }
+        if (writer.hasError()) {
+            writer.abort();
+            outcome.errorMessage = writer.errorMessage();
+            return outcome;
+        }
 
-        const RomFileSystemFileEntry* fileEntry = romfsGetFileEntryByOffset(romfsCtx, curEntryOffset);
+        const RomFileSystemFileEntry* fileEntry = romfsGetFileEntryByOffset(romfsCtx, ref.tableOffset);
         if (!fileEntry) {
+            writer.abort();
             outcome.errorMessage = "RomFS-Dateieintrag konnte nicht gelesen werden.";
             return outcome;
         }
@@ -105,15 +117,16 @@ AreaExtractionOutcome RomFsDumper::extract(RomFileSystemContext* romfsCtx,
         relPathBuf[0] = '\0';
         if (!romfsGeneratePathFromFileEntry(romfsCtx, fileEntry, relPathBuf, sizeof(relPathBuf),
                                             RomFileSystemPathIllegalCharReplaceType_IllegalFsChars)) {
+            writer.abort();
             outcome.errorMessage = "RomFS-Dateipfad konnte nicht aufgelöst werden.";
             return outcome;
         }
 
-        // romfsGeneratePathFromFileEntry always starts with '/'
         const char* relStr = (relPathBuf[0] == '/') ? (relPathBuf + 1) : relPathBuf;
         std::string relPath(relStr);
 
         if (!storage::isSafeRelativePath(relPath)) {
+            writer.abort();
             outcome.errorMessage = "Ungültiger oder unsicherer Pfad im RomFS: " + relPath;
             return outcome;
         }
@@ -122,78 +135,111 @@ AreaExtractionOutcome RomFsDumper::extract(RomFileSystemContext* romfsCtx,
 
         std::string fullOutPath = storage::joinPath(targetDir, relPath);
         if (fullOutPath.size() >= FS_MAX_PATH) {
+            writer.abort();
             outcome.errorMessage = "RomFS-Ausgabepfad überschreitet das SD-Limit: " + relPath;
             return outcome;
         }
 
-        storage::SdStorage::ensureParentDirectory(fullOutPath);
+        const u64 fileSize = fileEntry->size;
 
-        if (fileEntry->size > FAT32_FILESIZE_LIMIT) {
-            if (!utilsCreateConcatenationFile(fullOutPath.c_str())) {
-                outcome.errorMessage = "Concatenation-Datei für >4 GiB RomFS-Datei fehlgeschlagen: " + relPath;
+        if (fileSize == 0) {
+            if (!writer.enqueueWholeFile(std::move(fullOutPath), -1, 0)) {
+                writer.abort();
+                outcome.errorMessage = writer.errorMessage();
                 return outcome;
             }
-        }
+        } else if (fileSize <= chunkSize) {
+            int slot = writer.acquireSlot();
+            if (slot < 0) {
+                writer.abort();
+                outcome.errorMessage = writer.hasError() ? writer.errorMessage() : "SD-Writer wurde unterbrochen.";
+                return outcome;
+            }
 
-        FILE* fp = std::fopen(fullOutPath.c_str(), "wb");
-        if (!fp) {
-            outcome.errorMessage = "Konnte RomFS-Datei nicht öffnen: " + relPath + " (errno=" + std::to_string(errno) + ").";
-            return outcome;
-        }
-
-        std::setvbuf(fp, nullptr, _IONBF, 0);
-        if (fileEntry->size > 0) {
-            ftruncate(fileno(fp), static_cast<off_t>(fileEntry->size));
-        }
-
-        u64 fileOffset = 0;
-        bool writeOk = true;
-        while (fileOffset < fileEntry->size) {
             if (cb.isCancelled && cb.isCancelled()) {
-                std::fclose(fp);
+                writer.releaseSlot(slot);
+                writer.abort();
                 outcome.cancelled = true;
                 return outcome;
             }
 
-            size_t toRead = static_cast<size_t>(std::min<u64>(kChunkSize, fileEntry->size - fileOffset));
-            if (!romfsReadFileEntryData(romfsCtx, fileEntry, ioBuf, toRead, fileOffset)) {
+            if (!romfsReadFileEntryData(romfsCtx, fileEntry, writer.slotData(slot), fileSize, 0)) {
+                writer.releaseSlot(slot);
+                writer.abort();
                 outcome.errorMessage = "Lesefehler bei RomFS-Datei: " + relPath;
-                writeOk = false;
-                break;
+                return outcome;
             }
 
-            size_t written = std::fwrite(ioBuf, 1, toRead, fp);
-            if (written != toRead || std::ferror(fp)) {
-                outcome.errorMessage = "Schreibfehler bei RomFS-Datei: " + relPath + " (errno=" + std::to_string(errno) + ").";
-                writeOk = false;
-                break;
+            if (!writer.enqueueWholeFile(std::move(fullOutPath), slot, static_cast<size_t>(fileSize))) {
+                writer.abort();
+                outcome.errorMessage = writer.errorMessage();
+                return outcome;
             }
 
-            fileOffset += toRead;
-            outcome.bytesWritten += toRead;
-            if (cb.onBytesWritten) cb.onBytesWritten(toRead);
-        }
+            outcome.bytesWritten += fileSize;
+            if (cb.onBytesWritten) cb.onBytesWritten(fileSize);
+        } else {
+            if (!writer.enqueueBeginFile(std::move(fullOutPath), fileSize)) {
+                writer.abort();
+                outcome.errorMessage = writer.errorMessage();
+                return outcome;
+            }
 
-        int closeRc = std::fclose(fp);
-        if (!writeOk) {
-            return outcome;
-        }
-        if (closeRc != 0) {
-            outcome.errorMessage = "Fehler beim Schließen der RomFS-Datei: " + relPath;
-            return outcome;
+            u64 fileOffset = 0;
+            while (fileOffset < fileSize) {
+                if (cb.isCancelled && cb.isCancelled()) {
+                    writer.abort();
+                    outcome.cancelled = true;
+                    return outcome;
+                }
+
+                int slot = writer.acquireSlot();
+                if (slot < 0) {
+                    writer.abort();
+                    outcome.errorMessage = writer.hasError() ? writer.errorMessage() : "SD-Writer wurde unterbrochen.";
+                    return outcome;
+                }
+
+                if (cb.isCancelled && cb.isCancelled()) {
+                    writer.releaseSlot(slot);
+                    writer.abort();
+                    outcome.cancelled = true;
+                    return outcome;
+                }
+
+                size_t toRead = static_cast<size_t>(std::min<u64>(chunkSize, fileSize - fileOffset));
+                if (!romfsReadFileEntryData(romfsCtx, fileEntry, writer.slotData(slot), toRead, fileOffset)) {
+                    writer.releaseSlot(slot);
+                    writer.abort();
+                    outcome.errorMessage = "Lesefehler bei RomFS-Datei: " + relPath;
+                    return outcome;
+                }
+
+                if (!writer.enqueueWriteChunk(slot, fileOffset, toRead)) {
+                    writer.abort();
+                    outcome.errorMessage = writer.errorMessage();
+                    return outcome;
+                }
+
+                fileOffset += toRead;
+                outcome.bytesWritten += toRead;
+                if (cb.onBytesWritten) cb.onBytesWritten(toRead);
+            }
+
+            if (!writer.enqueueEndFile()) {
+                writer.abort();
+                outcome.errorMessage = writer.errorMessage();
+                return outcome;
+            }
         }
 
         ++outcome.filesWritten;
-        ++filesSinceCommit;
-        if (filesSinceCommit >= kCommitEveryNFiles) {
-            storage::SdStorage::commitFileSystem();
-            filesSinceCommit = 0;
-        }
-
-        curEntryOffset += ALIGN_UP(sizeof(RomFileSystemFileEntry) + fileEntry->name_length, ROMFS_TABLE_ENTRY_ALIGNMENT);
     }
 
-    storage::SdStorage::commitFileSystem();
+    if (!writer.finish(&writerErr)) {
+        outcome.errorMessage = writerErr.empty() ? "SD-Schreibvorgang fehlgeschlagen." : writerErr;
+        return outcome;
+    }
 
     if (outcome.filesWritten != expectedFileCount || outcome.bytesWritten != totalSize) {
         outcome.errorMessage = "RomFS-Verifikation fehlgeschlagen (geschrieben: " +
