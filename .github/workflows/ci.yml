@@ -1,0 +1,74 @@
+name: NXExtract CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  host-tests:
+    name: Host C++20 Unit Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure and build host tests
+        run: |
+          cmake -S tests -B tests/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build tests/build --parallel
+
+      - name: Run unit tests
+        run: ctest --test-dir tests/build --output-on-failure
+
+  build-switch-nro:
+    name: Build Switch NRO (devkitA64)
+    runs-on: ubuntu-latest
+    container:
+      image: devkitpro/devkita64
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout repository with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Record toolchain versions
+        run: |
+          aarch64-none-elf-gcc --version | head -n 1
+          dkp-pacman -Q libnx switch-glfw switch-mesa switch-json-c switch-mbedtls switch-zlib 2>/dev/null || true
+
+      - name: Build NXExtract.nro
+        id: build_nro
+        continue-on-error: true
+        run: |
+          make -j$(nproc)
+
+      - name: Retry with latest libnx if container libnx is older than upstream headers
+        if: ${{ steps.build_nro.outcome == 'failure' }}
+        run: |
+          git clone --depth 1 --recursive https://github.com/switchbrew/libnx.git /tmp/libnx
+          make -C /tmp/libnx install -j$(nproc)
+          make clean_all
+          make -j$(nproc)
+
+      - name: Verify generated NRO artifact
+        run: |
+          ls -lh NXExtract.nro NXExtract.elf NXExtract.nacp
+          test -s NXExtract.nro
+
+      - name: Upload NXExtract.nro artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NXExtract-nro
+          path: |
+            NXExtract.nro
+            NXExtract.elf
+          if-no-files-found: error
