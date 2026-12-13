@@ -93,8 +93,8 @@ SettingsScreen::SettingsScreen(std::function<void()> onRefreshLibrary)
 
     u32 hosVer = hosversionGet();
     u32 amsVer = utilsGetAtmosphereVersion();
-    char hosBuf[32];
-    char amsBuf[64];
+    char hosBuf[64];
+    char amsBuf[96];
     std::snprintf(hosBuf, sizeof(hosBuf), "%u.%u.%u",
                   HOSVER_MAJOR(hosVer), HOSVER_MINOR(hosVer), HOSVER_MICRO(hosVer));
     std::snprintf(amsBuf, sizeof(amsBuf), "%u.%u.%u (%s)",
@@ -200,3 +200,4 @@ void SettingsScreen::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned
 }
 
 } // namespace nxextract::ui
+

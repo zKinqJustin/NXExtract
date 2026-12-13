@@ -42,6 +42,8 @@ jobs:
 
       - name: Record toolchain versions
         run: |
+          source /etc/profile.d/devkit-env.sh 2>/dev/null || true
+          export PATH="${DEVKITPRO}/devkitA64/bin:${DEVKITPRO}/tools/bin:${PATH}"
           aarch64-none-elf-gcc --version | head -n 1
           dkp-pacman -Q libnx switch-glfw switch-mesa switch-json-c switch-mbedtls switch-zlib 2>/dev/null || true
 
@@ -49,11 +51,15 @@ jobs:
         id: build_nro
         continue-on-error: true
         run: |
+          source /etc/profile.d/devkit-env.sh 2>/dev/null || true
+          export PATH="${DEVKITPRO}/devkitA64/bin:${DEVKITPRO}/tools/bin:${PATH}"
           make -j$(nproc)
 
       - name: Retry with latest libnx if container libnx is older than upstream headers
         if: ${{ steps.build_nro.outcome == 'failure' }}
         run: |
+          source /etc/profile.d/devkit-env.sh 2>/dev/null || true
+          export PATH="${DEVKITPRO}/devkitA64/bin:${DEVKITPRO}/tools/bin:${PATH}"
           git clone --depth 1 --recursive https://github.com/switchbrew/libnx.git /tmp/libnx
           make -C /tmp/libnx install -j$(nproc)
           make clean_all
@@ -72,3 +78,4 @@ jobs:
             NXExtract.nro
             NXExtract.elf
           if-no-files-found: error
+

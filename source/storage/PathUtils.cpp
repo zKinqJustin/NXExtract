@@ -247,7 +247,7 @@ std::string formatDuration(uint64_t totalSeconds) {
     uint64_t minutes = (totalSeconds % 3600) / 60;
     uint64_t seconds = totalSeconds % 60;
 
-    char buf[32];
+    char buf[64];
     if (hours > 0) {
         std::snprintf(buf, sizeof(buf), "%llu:%02llu:%02llu",
                       static_cast<unsigned long long>(hours),
@@ -262,3 +262,4 @@ std::string formatDuration(uint64_t totalSeconds) {
 }
 
 } // namespace nxextract::storage
+

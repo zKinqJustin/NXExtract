@@ -126,7 +126,7 @@ std::string currentUtcIsoTimestamp() {
 #else
     gmtime_r(&now, &utcTm);
 #endif
-    char buf[32];
+    char buf[80];
     std::snprintf(buf, sizeof(buf), "%04d-%02d-%02dT%02d:%02d:%02dZ",
                   utcTm.tm_year + 1900, utcTm.tm_mon + 1, utcTm.tm_mday,
                   utcTm.tm_hour, utcTm.tm_min, utcTm.tm_sec);
@@ -134,3 +134,4 @@ std::string currentUtcIsoTimestamp() {
 }
 
 } // namespace nxextract::storage
+
